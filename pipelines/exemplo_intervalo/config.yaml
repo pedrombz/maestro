@@ -1,0 +1,9 @@
+description: "Pipeline de demonstração que executa a cada 1 minuto."
+enabled: true
+timeout: 60
+retries: 0
+retry_delay: 10
+trigger:
+  type: interval
+  minutes: 1
+params: {}

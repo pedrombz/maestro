@@ -1,0 +1,8 @@
+streamlit>=1.37
+apscheduler>=3.10,<4
+pandas
+sqlalchemy>=2
+pyyaml
+python-dotenv
+requests
+openpyxl

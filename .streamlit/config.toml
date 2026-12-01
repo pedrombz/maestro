@@ -1,0 +1,126 @@
+# Tema Maestro — modo claro/escuro com tipografia moderna e alto contraste
+
+[theme]
+font = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+headingFont = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@600;700&display=swap"
+codeFont = "'Geist Mono':https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["28px", "20px", "16px", "15px", "14px", "12px"]
+headingFontWeights = [700, 600, 600, 600, 500, 500]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 650
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+paddingTop = "1rem"
+paddingBottom = "2.5rem"
+
+[theme.sidebar]
+paddingTop = "1rem"
+paddingBottom = "1.5rem"
+
+[theme.light]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5F8"
+codeBackgroundColor = "#F4F5F8"
+textColor = "#14151C"
+linkColor = "#4338CA"
+borderColor = "#E2E4EC"
+codeTextColor = "#2E3040"
+blueColor = "#2563EB"
+greenColor = "#16A34A"
+yellowColor = "#CA8A04"
+orangeColor = "#EA580C"
+redColor = "#DC2626"
+violetColor = "#7C3AED"
+grayColor = "#64748B"
+chartCategoricalColors = [
+    "#16A34A",
+    "#DC2626",
+    "#EA580C",
+    "#2563EB",
+    "#4F46E5",
+    "#0F9D8A",
+    "#7C3AED",
+    "#64748B",
+]
+chartSequentialColors = [
+    "#EEF2FF",
+    "#E0E7FF",
+    "#C7D2FE",
+    "#A5B4FC",
+    "#818CF8",
+    "#6366F1",
+    "#4F46E5",
+    "#4338CA",
+    "#3730A3",
+    "#312E81",
+]
+dataframeBorderColor = "#E2E4EC"
+dataframeHeaderBackgroundColor = "#F4F5F8"
+dataframeHeaderTextColor = "#3F4152"
+
+[theme.dark]
+primaryColor = "#5B5BD6"
+backgroundColor = "#0B0C11"
+secondaryBackgroundColor = "#16171F"
+codeBackgroundColor = "#16171F"
+textColor = "#E9E9F1"
+linkColor = "#A5B4FC"
+borderColor = "#262833"
+codeTextColor = "#C9CADB"
+blueColor = "#60A5FA"
+greenColor = "#34D399"
+yellowColor = "#FACC15"
+orangeColor = "#FB923C"
+redColor = "#F87171"
+violetColor = "#A78BFA"
+grayColor = "#94A3B8"
+chartCategoricalColors = [
+    "#34D399",
+    "#F87171",
+    "#FB923C",
+    "#60A5FA",
+    "#818CF8",
+    "#2DD4BF",
+    "#A78BFA",
+    "#94A3B8",
+]
+chartSequentialColors = [
+    "#171833",
+    "#1F2148",
+    "#292B60",
+    "#33357A",
+    "#3F4195",
+    "#4D4FB0",
+    "#5E5FCA",
+    "#7577DE",
+    "#9597EC",
+    "#BABBF6",
+]
+dataframeBorderColor = "#262833"
+dataframeHeaderBackgroundColor = "#12131A"
+dataframeHeaderTextColor = "#B4B6C8"
+
+[theme.light.sidebar]
+backgroundColor = "#FAFAFC"
+secondaryBackgroundColor = "#F0F1F6"
+codeBackgroundColor = "#F0F1F6"
+textColor = "#14151C"
+borderColor = "#E2E4EC"
+primaryColor = "#4F46E5"
+linkColor = "#4338CA"
+
+[theme.dark.sidebar]
+backgroundColor = "#0F1016"
+secondaryBackgroundColor = "#1A1B24"
+codeBackgroundColor = "#1A1B24"
+textColor = "#E9E9F1"
+borderColor = "#262833"
+primaryColor = "#5B5BD6"
+linkColor = "#A5B4FC"

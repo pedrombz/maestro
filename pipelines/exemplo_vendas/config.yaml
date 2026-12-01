@@ -1,0 +1,10 @@
+description: "Lê planilhas de vendas (CSV/XLSX), valida, limpa duplicados e grava saída tratada."
+enabled: true
+timeout: 300
+retries: 1
+retry_delay: 10
+trigger:
+  type: file
+  pattern: "*.*"
+params:
+  tabela_destino: vendas

@@ -1,0 +1,89 @@
+"""Pipeline de exemplo: tratamento de arquivos de vendas (CSV/XLSX)."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from core.context import Context
+
+REQUIRED_COLUMNS = {"id", "data", "valor"}
+
+
+def _read_input(path) -> pd.DataFrame:
+    """Lê arquivo CSV ou Excel preservando strings vazias como nulos."""
+    suffix = path.suffix.lower()
+    if suffix == ".csv":
+        # Tenta vírgula e, se resultar em coluna única, tenta ponto e vírgula
+        df = pd.read_csv(path, sep=",")
+        if len(df.columns) == 1 and ";" in df.columns[0]:
+            df = pd.read_csv(path, sep=";")
+        return df
+    if suffix in {".xlsx", ".xls"}:
+        return pd.read_excel(path, engine="openpyxl")
+    raise ValueError(
+        f"Formato não suportado '{suffix}'. Envie um arquivo .csv ou .xlsx."
+    )
+
+
+def run(ctx: Context) -> None:
+    if ctx.input_file is None:
+        raise ValueError(
+            "Nenhum arquivo de entrada informado. Envie um arquivo pela pasta inbox ou painel."
+        )
+
+    ctx.log(f"Lendo arquivo: {ctx.input_file}")
+    df = _read_input(ctx.input_file)
+    df.columns = [str(col).strip().lower() for col in df.columns]
+
+    missing = sorted(REQUIRED_COLUMNS - set(df.columns))
+    if missing:
+        raise ValueError(
+            f"Colunas obrigatórias ausentes no arquivo: {', '.join(missing)}"
+        )
+
+    initial_rows = len(df)
+    df = df.dropna(subset=["id", "data", "valor"]).copy()
+    after_nulls = len(df)
+    ctx.log(f"Linhas lidas: {initial_rows} | Após remoção de nulos: {after_nulls}")
+
+    if df.empty:
+        raise ValueError("Nenhum registro válido restou após remoção de valores nulos.")
+
+    # Converte e valida tipos
+    parsed_id = pd.to_numeric(df["id"], errors="coerce")
+    if parsed_id.isna().any() or (parsed_id % 1 != 0).any():
+        raise ValueError("Valores inválidos encontrados na coluna 'id'.")
+    df["id"] = parsed_id.astype(int)
+
+    parsed_date = pd.to_datetime(df["data"], errors="coerce")
+    if parsed_date.isna().any():
+        raise ValueError("Valores inválidos encontrados na coluna 'data'.")
+    df["data"] = parsed_date.dt.strftime("%Y-%m-%d")
+
+    raw_valor = df["valor"]
+    if not pd.api.types.is_numeric_dtype(raw_valor):
+        raw_valor = raw_valor.astype(str).str.replace(",", ".", regex=False)
+    parsed_valor = pd.to_numeric(raw_valor, errors="coerce")
+    if parsed_valor.isna().any() or (parsed_valor < 0).any():
+        raise ValueError("Valores inválidos ou negativos encontrados na coluna 'valor'.")
+    df["valor"] = parsed_valor.astype(float)
+
+    before_dedup = len(df)
+    df = df.drop_duplicates(subset=["id"], keep="first").copy()
+    ctx.log(
+        f"Duplicados removidos por id: {before_dedup - len(df)} | "
+        f"Total final: {len(df)} registros"
+    )
+
+    out_path = ctx.output_dir / f"{ctx.input_file.stem}_tratado.csv"
+    df.to_csv(out_path, index=False, encoding="utf-8")
+    ctx.log(f"Arquivo tratado salvo em: {out_path}")
+
+    tabela = str(ctx.params.get("tabela_destino") or "vendas")
+    if ctx.has_db:
+        ctx.log(f"Gravando {len(df)} registros na tabela '{tabela}'...")
+        with ctx.engine.begin() as conn:
+            df.to_sql(tabela, conn, if_exists="append", index=False)
+        ctx.log("Gravação no banco concluída com sucesso.")
+    else:
+        ctx.log("TARGET_DB_URL não configurada; etapa de gravação no banco pulada.")
