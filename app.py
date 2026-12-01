@@ -1,4 +1,4 @@
-"""Painel de observabilidade e controle do Maestro (Streamlit)."""
+"""Painel de observabilidade e controle do Maestro · Jangadeiro (Streamlit)."""
 
 from __future__ import annotations
 
@@ -6,14 +6,24 @@ import streamlit as st
 
 import config
 from core import db
+from ui.helpers import ICON_PATH, LOGO_PATH, inject_brand_styles
 
 st.set_page_config(
-    page_icon=":material/hub:",
+    page_title="Maestro · Jangadeiro",
+    page_icon=str(ICON_PATH) if ICON_PATH.is_file() else ":material/hub:",
     layout="wide",
 )
 
 config.ensure_dirs()
 db.init_db()
+inject_brand_styles()
+
+if LOGO_PATH.is_file():
+    st.logo(
+        str(LOGO_PATH),
+        size="large",
+        icon_image=str(ICON_PATH) if ICON_PATH.is_file() else None,
+    )
 
 page = st.navigation(
     [

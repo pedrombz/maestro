@@ -13,39 +13,51 @@ import streamlit as st
 import config
 from core import db
 
+ASSETS_DIR = config.BASE_DIR / "assets"
+LOGO_PATH = ASSETS_DIR / "jangadeiro_logo.png"
+ICON_PATH = ASSETS_DIR / "jangadeiro_icon.png"
+
+BRAND_COLORS = {
+    "purple": "#9149F7",
+    "gold": "#FFBE00",
+    "crimson": "#E62C59",
+    "cyan": "#00CADF",
+    "emerald": "#10B981",
+}
+
 STATUS_META: dict[str, dict[str, str]] = {
     "success": {
         "label": "Sucesso",
         "badge": ":green-badge[:material/check_circle: Sucesso]",
         "icon": ":material/check_circle:",
         "md_icon": ":green[:material/check_circle:]",
-        "color": "#16A34A",
+        "color": "#10B981",
     },
     "failed": {
         "label": "Falha",
         "badge": ":red-badge[:material/error: Falha]",
         "icon": ":material/error:",
         "md_icon": ":red[:material/error:]",
-        "color": "#DC2626",
+        "color": "#E62C59",
     },
     "timeout": {
         "label": "Tempo esgotado",
         "badge": ":orange-badge[:material/timer_off: Tempo esgotado]",
         "icon": ":material/timer_off:",
         "md_icon": ":orange[:material/timer_off:]",
-        "color": "#EA580C",
+        "color": "#FFBE00",
     },
     "running": {
         "label": "Em execução",
         "badge": ":blue-badge[:material/sync: Em execução]",
         "icon": ":material/sync:",
         "md_icon": ":blue[:material/sync:]",
-        "color": "#2563EB",
+        "color": "#00CADF",
     },
 }
 
 STATUS_OPTIONS_PT: list[str] = ["Sucesso", "Falha", "Tempo esgotado", "Em execução"]
-STATUS_COLORS_HEX: list[str] = ["#16A34A", "#DC2626", "#EA580C", "#2563EB"]
+STATUS_COLORS_HEX: list[str] = ["#10B981", "#E62C59", "#FFBE00", "#00CADF"]
 LABEL_TO_STATUS: dict[str, str] = {
     meta["label"]: key for key, meta in STATUS_META.items()
 }
@@ -207,6 +219,63 @@ def is_engine_online() -> tuple[bool, int | None]:
     return age < 15, max(0, age)
 
 
+def inject_brand_styles() -> None:
+    """Injeta CSS leve para fluidez visual e identidade Jangadeiro."""
+    st.html(
+        """
+        <style>
+            /* Barra cromática sutil no topo inspirada na identidade Jangadeiro */
+            .stApp::before {
+                content: "";
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 3px;
+                background: linear-gradient(90deg, #00CADF 0%, #9149F7 36%, #E62C59 72%, #FFBE00 100%);
+                z-index: 999999;
+                pointer-events: none;
+            }
+
+            /* Transições fluidas em cartões, métricas e botões */
+            [data-testid="stVerticalBlockBorderWrapper"],
+            [data-testid="stMetric"],
+            .stButton > button,
+            .stDownloadButton > button {
+                transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            }
+
+            [data-testid="stVerticalBlockBorderWrapper"]:hover,
+            [data-testid="stMetric"]:hover {
+                border-color: rgba(145, 73, 247, 0.45) !important;
+                box-shadow: 0 6px 20px -8px rgba(145, 73, 247, 0.22);
+            }
+
+            .stButton > button:hover,
+            .stDownloadButton > button:hover {
+                transform: translateY(-1px);
+            }
+
+            /* Faixa decorativa sutil sob o cabeçalho da página */
+            .maestro-header-accent {
+                height: 2px;
+                width: 84px;
+                border-radius: 999px;
+                margin-top: 0.45rem;
+                margin-bottom: 0.35rem;
+                background: linear-gradient(90deg, #9149F7 0%, #00CADF 55%, #FFBE00 100%);
+            }
+
+            /* Logo na barra superior com respiro limpo */
+            [data-testid="stLogo"] {
+                height: 1.9rem !important;
+                width: auto !important;
+            }
+        </style>
+        """
+    )
+
+
 def render_page_header(
     title: str,
     subtitle: str,
@@ -219,8 +288,10 @@ def render_page_header(
 
     with st.container(horizontal=True, vertical_alignment="center"):
         with st.container(gap=None):
+            st.caption(":violet[**MAESTRO · JANGADEIRO**]")
             st.title(title, anchor=False)
             st.caption(subtitle)
+            st.html('<div class="maestro-header-accent"></div>')
 
         if show_status:
             with st.container(

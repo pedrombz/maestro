@@ -236,37 +236,62 @@ def _render_live_overview() -> None:
                         "axisPointer": {"type": "shadow"},
                     },
                     "legend": {"top": 0},
-                    "grid": {"left": 36, "right": 16, "top": 40, "bottom": 28},
+                    "grid": {"left": 36, "right": 16, "top": 42, "bottom": 28},
                     "dataset": {"source": hourly_df},
-                    "xAxis": {"type": "category"},
-                    "yAxis": {"type": "value", "minInterval": 1},
+                    "xAxis": {
+                        "type": "category",
+                        "axisLine": {"lineStyle": {"opacity": 0.25}},
+                    },
+                    "yAxis": {
+                        "type": "value",
+                        "minInterval": 1,
+                        "splitLine": {
+                            "lineStyle": {"type": "dashed", "opacity": 0.2}
+                        },
+                    },
                     "series": [
                         {
                             "type": "bar",
                             "name": "Sucesso",
                             "stack": "total",
-                            "itemStyle": {"color": "#16A34A"},
+                            "barMaxWidth": 26,
+                            "itemStyle": {
+                                "color": "#10B981",
+                                "borderRadius": [3, 3, 0, 0],
+                            },
                             "encode": {"x": "Hora", "y": "Sucesso"},
                         },
                         {
                             "type": "bar",
                             "name": "Falha",
                             "stack": "total",
-                            "itemStyle": {"color": "#DC2626"},
+                            "barMaxWidth": 26,
+                            "itemStyle": {
+                                "color": "#E62C59",
+                                "borderRadius": [3, 3, 0, 0],
+                            },
                             "encode": {"x": "Hora", "y": "Falha"},
                         },
                         {
                             "type": "bar",
                             "name": "Tempo esgotado",
                             "stack": "total",
-                            "itemStyle": {"color": "#EA580C"},
+                            "barMaxWidth": 26,
+                            "itemStyle": {
+                                "color": "#FFBE00",
+                                "borderRadius": [3, 3, 0, 0],
+                            },
                             "encode": {"x": "Hora", "y": "Tempo esgotado"},
                         },
                         {
                             "type": "bar",
                             "name": "Em execução",
                             "stack": "total",
-                            "itemStyle": {"color": "#2563EB"},
+                            "barMaxWidth": 26,
+                            "itemStyle": {
+                                "color": "#00CADF",
+                                "borderRadius": [3, 3, 0, 0],
+                            },
                             "encode": {"x": "Hora", "y": "Em execução"},
                         },
                     ],

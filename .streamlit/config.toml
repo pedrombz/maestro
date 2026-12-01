@@ -1,4 +1,4 @@
-# Tema Maestro — modo claro/escuro com tipografia moderna e alto contraste
+# Tema Maestro · Jangadeiro — identidade visual da emissora em modo claro e escuro
 
 [theme]
 font = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
@@ -11,8 +11,8 @@ headingFontSizes = ["28px", "20px", "16px", "15px", "14px", "12px"]
 headingFontWeights = [700, 600, 600, 600, 500, 500]
 metricValueFontSize = "1.75rem"
 metricValueFontWeight = 650
-baseRadius = "0.75rem"
-buttonRadius = "0.5rem"
+baseRadius = "0.85rem"
+buttonRadius = "0.6rem"
 showWidgetBorder = true
 showSidebarBorder = true
 linkUnderline = false
@@ -24,103 +24,103 @@ paddingTop = "1rem"
 paddingBottom = "1.5rem"
 
 [theme.light]
-primaryColor = "#4F46E5"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F5F8"
-codeBackgroundColor = "#F4F5F8"
-textColor = "#14151C"
-linkColor = "#4338CA"
-borderColor = "#E2E4EC"
-codeTextColor = "#2E3040"
-blueColor = "#2563EB"
-greenColor = "#16A34A"
-yellowColor = "#CA8A04"
+primaryColor = "#9149F7"
+backgroundColor = "#FAF9FD"
+secondaryBackgroundColor = "#F2EEFB"
+codeBackgroundColor = "#F2EEFB"
+textColor = "#161326"
+linkColor = "#7B33E3"
+borderColor = "#E4DCF6"
+codeTextColor = "#2E264D"
+blueColor = "#00A3B8"
+greenColor = "#10B981"
+yellowColor = "#D99B00"
 orangeColor = "#EA580C"
-redColor = "#DC2626"
-violetColor = "#7C3AED"
-grayColor = "#64748B"
+redColor = "#E62C59"
+violetColor = "#9149F7"
+grayColor = "#66627A"
 chartCategoricalColors = [
-    "#16A34A",
-    "#DC2626",
-    "#EA580C",
-    "#2563EB",
-    "#4F46E5",
-    "#0F9D8A",
-    "#7C3AED",
+    "#10B981",
+    "#E62C59",
+    "#FFBE00",
+    "#00CADF",
+    "#9149F7",
+    "#7B33E3",
+    "#38BDF8",
     "#64748B",
 ]
 chartSequentialColors = [
-    "#EEF2FF",
-    "#E0E7FF",
-    "#C7D2FE",
-    "#A5B4FC",
-    "#818CF8",
-    "#6366F1",
-    "#4F46E5",
-    "#4338CA",
-    "#3730A3",
-    "#312E81",
+    "#F5EFFF",
+    "#E9DCFE",
+    "#D4B9FD",
+    "#BC92FC",
+    "#A66FFA",
+    "#9149F7",
+    "#7B33E3",
+    "#6322C4",
+    "#4D179E",
+    "#390F78",
 ]
-dataframeBorderColor = "#E2E4EC"
-dataframeHeaderBackgroundColor = "#F4F5F8"
-dataframeHeaderTextColor = "#3F4152"
+dataframeBorderColor = "#E4DCF6"
+dataframeHeaderBackgroundColor = "#F2EEFB"
+dataframeHeaderTextColor = "#3B3359"
 
 [theme.dark]
-primaryColor = "#5B5BD6"
-backgroundColor = "#0B0C11"
-secondaryBackgroundColor = "#16171F"
-codeBackgroundColor = "#16171F"
-textColor = "#E9E9F1"
-linkColor = "#A5B4FC"
-borderColor = "#262833"
-codeTextColor = "#C9CADB"
-blueColor = "#60A5FA"
+primaryColor = "#9149F7"
+backgroundColor = "#0B0A14"
+secondaryBackgroundColor = "#141224"
+codeBackgroundColor = "#141224"
+textColor = "#F3F1FA"
+linkColor = "#BA8CFF"
+borderColor = "#292442"
+codeTextColor = "#D4CEF0"
+blueColor = "#00CADF"
 greenColor = "#34D399"
-yellowColor = "#FACC15"
+yellowColor = "#FFBE00"
 orangeColor = "#FB923C"
-redColor = "#F87171"
-violetColor = "#A78BFA"
-grayColor = "#94A3B8"
+redColor = "#F43F6C"
+violetColor = "#9149F7"
+grayColor = "#9893B0"
 chartCategoricalColors = [
     "#34D399",
-    "#F87171",
-    "#FB923C",
-    "#60A5FA",
-    "#818CF8",
-    "#2DD4BF",
-    "#A78BFA",
+    "#F43F6C",
+    "#FFBE00",
+    "#00CADF",
+    "#9149F7",
+    "#BA8CFF",
+    "#38BDF8",
     "#94A3B8",
 ]
 chartSequentialColors = [
-    "#171833",
-    "#1F2148",
-    "#292B60",
-    "#33357A",
-    "#3F4195",
-    "#4D4FB0",
-    "#5E5FCA",
-    "#7577DE",
-    "#9597EC",
-    "#BABBF6",
+    "#191430",
+    "#251C48",
+    "#352768",
+    "#47328B",
+    "#5B3CAE",
+    "#7442D4",
+    "#9149F7",
+    "#A972FA",
+    "#C49DFC",
+    "#DFC8FE",
 ]
-dataframeBorderColor = "#262833"
-dataframeHeaderBackgroundColor = "#12131A"
-dataframeHeaderTextColor = "#B4B6C8"
+dataframeBorderColor = "#292442"
+dataframeHeaderBackgroundColor = "#110F1E"
+dataframeHeaderTextColor = "#C3BDE0"
 
 [theme.light.sidebar]
-backgroundColor = "#FAFAFC"
-secondaryBackgroundColor = "#F0F1F6"
-codeBackgroundColor = "#F0F1F6"
-textColor = "#14151C"
-borderColor = "#E2E4EC"
-primaryColor = "#4F46E5"
-linkColor = "#4338CA"
+backgroundColor = "#F6F3FC"
+secondaryBackgroundColor = "#ECE6FA"
+codeBackgroundColor = "#ECE6FA"
+textColor = "#161326"
+borderColor = "#E4DCF6"
+primaryColor = "#9149F7"
+linkColor = "#7B33E3"
 
 [theme.dark.sidebar]
-backgroundColor = "#0F1016"
-secondaryBackgroundColor = "#1A1B24"
-codeBackgroundColor = "#1A1B24"
-textColor = "#E9E9F1"
-borderColor = "#262833"
-primaryColor = "#5B5BD6"
-linkColor = "#A5B4FC"
+backgroundColor = "#0E0C1A"
+secondaryBackgroundColor = "#18152B"
+codeBackgroundColor = "#18152B"
+textColor = "#F3F1FA"
+borderColor = "#292442"
+primaryColor = "#9149F7"
+linkColor = "#BA8CFF"

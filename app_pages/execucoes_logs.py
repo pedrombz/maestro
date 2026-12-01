@@ -29,7 +29,7 @@ pipelines = registry.load_pipelines()
 pipeline_names = ["Todos"] + [p["name"] for p in pipelines]
 
 with st.container(border=True):
-    f1, f2, f3 = st.columns([2, 3, 1.3], vertical_alignment="bottom")
+    f1, f2, f3, f4 = st.columns([2, 3, 1.3, 0.8], vertical_alignment="bottom")
     with f1:
         selected_pipeline = st.selectbox(
             "Pipeline",
@@ -52,6 +52,15 @@ with st.container(border=True):
             required=True,
             key="logs_filter_limit",
         )
+    with f4:
+        if st.button(
+            "Atualizar",
+            icon=":material/refresh:",
+            type="secondary",
+            width="stretch",
+            key="logs_refresh_btn",
+        ):
+            st.rerun()
 
 raw_runs = db.get_runs(
     limit=int(selected_limit or 100),

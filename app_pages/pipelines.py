@@ -50,6 +50,14 @@ with st.container(horizontal=True, vertical_alignment="center"):
         label_visibility="collapsed",
         key="pipelines_state_filter",
     )
+    if st.button(
+        "Atualizar",
+        icon=":material/refresh:",
+        type="secondary",
+        key="pipelines_refresh_btn",
+        help="Atualiza os status e últimas execuções dos pipelines.",
+    ):
+        st.rerun()
 
 next_runs = load_next_runs()
 recent_map = db.last_runs(limit=1)
