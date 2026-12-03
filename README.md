@@ -1,6 +1,6 @@
 # Maestro
 
-Orquestrador leve de pipelines ETL em Python com painel de observabilidade em Streamlit e persistência em SQLite (modo WAL), projetado para rodar sem Docker e sem infraestrutura externa.
+Orquestrador leve de pipelines ETL em Python com painel de observabilidade em Streamlit (identidade visual Jangadeiro) e persistência em SQLite (modo WAL), projetado para rodar sem Docker e sem infraestrutura externa.
 
 ---
 
@@ -52,24 +52,29 @@ streamlit run app.py
 
 O sistema é dividido em **dois processos independentes** que se comunicam exclusivamente pelo banco SQLite (`data/maestro.db` em modo `WAL`):
 
-1. **`engine.py`**: mantém o scheduler (`APScheduler BackgroundScheduler`), o monitor de pastas (`INBOX_DIR`), o `ThreadPoolExecutor` com trava por pipeline (impede execuções paralelas do mesmo pipeline) e o executor isolado por subprocesso (`core/worker.py`).
-2. **`app.py`**: painel Streamlit somente de leitura/comando. Como o Streamlit reexecuta o script a cada interação do usuário, o scheduler não pode viver dentro dele; ações manuais ("▶ Rodar agora" e upload) inserem registros na tabela `commands`, consumidos pelo `engine.py` a cada 2 segundos.
+1. **`engine.py`**: mantém o scheduler (`APScheduler BackgroundScheduler`) com sincronização automática de `config.yaml` a cada 15 segundos, o monitor de pastas (`INBOX_DIR`), o `ThreadPoolExecutor` com trava por pipeline (impede execuções paralelas do mesmo pipeline) e o executor isolado por subprocesso (`core/worker.py`).
+2. **`app.py`**: painel multipágina em Streamlit somente de leitura/comando (`Visão geral`, `Pipelines`, `Execuções e logs`). Como o Streamlit reexecuta o script a cada interação do usuário, o scheduler não vive dentro dele; ações manuais (**Executar agora**, **Reexecutar** e envio de arquivos) inserem registros na tabela `commands`, consumidos pelo `engine.py` a cada 2 segundos.
 
 ```text
 maestro/
-  app.py            # Painel Streamlit (Visão geral, Pipelines, Execuções e logs)
-  engine.py         # Scheduler, monitor de pastas, fila de comandos e heartbeat
-  config.py         # Variáveis de ambiente e diretórios em data/
+  app.py                    # Entrada do painel Streamlit (navegação multipágina)
+  app_pages/                # Páginas do painel (Visão geral, Pipelines, Execuções e logs)
+  ui/                       # Formatadores em português, badges, gráficos e visualizador de logs
+  assets/                   # Logo e ícone da marca
+  .streamlit/               # Tema claro/escuro e configurações visuais
+  engine.py                 # Scheduler, hot-reload de agendas, monitor de pastas e heartbeat
+  config.py                 # Variáveis de ambiente e diretórios em data/
   core/
-    db.py           # Persistência SQLite (WAL)
-    registry.py     # Descoberta de pipelines em pipelines/*/
-    context.py      # Classe Context passada para run(ctx)
-    worker.py       # Subprocesso isolado: python -m core.worker
-    runner.py       # Timeout, retentativas, captura de logs e alertas
-    alerts.py       # Notificações via Webhook (Teams/Slack) e SMTP
-  pipelines/        # Um diretório por ETL (config.yaml + pipeline.py)
-  samples/          # Arquivos de exemplo
-  data/             # Criada automaticamente (banco, logs, output, processed, failed, inbox)
+    db.py                   # Persistência SQLite (WAL)
+    registry.py             # Descoberta e validação segura de pipelines em pipelines/*/
+    context.py              # Classe Context passada para run(ctx)
+    worker.py               # Subprocesso isolado: python -m core.worker
+    runner.py               # Timeout, retentativas, captura de logs e alertas
+    alerts.py               # Notificações via Webhook (Teams/Slack) e SMTP
+  pipelines/                # Um diretório por ETL (config.yaml + pipeline.py)
+  samples/                  # Arquivos de exemplo
+  tests/                    # Suíte de testes unitários e de UI (unittest / pytest)
+  data/                     # Criada automaticamente (banco, logs, output, processed, failed, inbox)
 ```
 
 ---
@@ -120,7 +125,7 @@ def run(ctx: Context) -> None:
             df.to_sql(tabela, conn, if_exists="append", index=False)
 ```
 
-4. Reinicie o `engine.py` para registrar novos agendamentos (pipelines novos aparecem imediatamente no painel).
+4. Novos pipelines e alterações de gatilho em `config.yaml` são detectados automaticamente pelo `engine.py` em até 15 segundos (e aparecem imediatamente no painel).
 
 ### Nota sobre rollback em banco de dados
 
@@ -132,12 +137,28 @@ Sempre envolva gravações no banco de destino dentro de `with ctx.engine.begin(
 
 | `trigger.type` | Campos suportados | Comportamento |
 | --- | --- | --- |
-| `manual` | — | Executa apenas ao clicar em **Rodar agora** ou enviar comando manual. |
+| `manual` | — | Executa apenas ao clicar em **Executar agora** ou enviar comando manual. |
 | `interval` | `hours`, `minutes`, `seconds` | Roda periodicamente. Se todos forem `0`/omitidos, usa `1` minuto. |
 | `cron` | `expression` (ex: `"0 7 * * 1-5"`) | Expressão crontab padrão (5 campos). |
 | `fixed` | `times` (ex: `["06:00", "18:00"]`) | Executa diariamente nos horários fixos informados. |
 | `file` | `pattern` (ex: `"*.csv"` ou `"*.*"`) | Monitora `INBOX_DIR/<pipeline>/`, ignora `~$`/`.` e arquivos modificados há menos de 5 s; move para `processed/` ou `failed/` após rodar. |
 | `after` | `pipeline` (nome de outro pipeline) | Dispara automaticamente quando o pipeline indicado termina com `success`. |
+
+---
+
+## Testes
+
+Execute toda a suíte de testes unitários e de interface (sem alterar os dados reais de `data/`):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Caso tenha `pytest` instalado (`pip install -e ".[dev]"`):
+
+```bash
+pytest
+```
 
 ---
 

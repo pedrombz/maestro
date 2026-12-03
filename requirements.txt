@@ -1,4 +1,4 @@
-streamlit>=1.37
+streamlit>=1.68
 apscheduler>=3.10,<4
 pandas
 sqlalchemy>=2
