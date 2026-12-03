@@ -29,14 +29,12 @@ pipelines = registry.load_pipelines()
 pipeline_names = ["Todos"] + [p["name"] for p in pipelines]
 
 with st.container(border=True):
-    f1, f2, f3, f4 = st.columns([2, 3, 1.3, 0.8], vertical_alignment="bottom")
-    with f1:
+    with st.container(horizontal=True, vertical_alignment="bottom"):
         selected_pipeline = st.selectbox(
             "Pipeline",
             pipeline_names,
             key="logs_filter_pipeline",
         )
-    with f2:
         selected_status_labels = st.pills(
             "Resultado",
             STATUS_OPTIONS_PT,
@@ -44,7 +42,6 @@ with st.container(border=True):
             key="logs_filter_status",
             help="Selecione um ou mais resultados para filtrar. Sem seleção exibe todos.",
         )
-    with f3:
         selected_limit = st.segmented_control(
             "Limite",
             [50, 100, 200],
@@ -52,12 +49,10 @@ with st.container(border=True):
             required=True,
             key="logs_filter_limit",
         )
-    with f4:
         if st.button(
             "Atualizar",
             icon=":material/refresh:",
             type="secondary",
-            width="stretch",
             key="logs_refresh_btn",
         ):
             st.rerun()

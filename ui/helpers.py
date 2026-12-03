@@ -160,7 +160,7 @@ def format_trigger_config(trigger: dict[str, Any]) -> str:
         return f"Horário fixo ({times or '—'})"
     if ttype == "file":
         pattern = trigger.get("pattern", "*.*")
-        return f"Arquivo novo ({pattern})"
+        return f"Arquivo novo (`{pattern}`)"
     if ttype == "after":
         return f"Após concluir: {trigger.get('pipeline', '—')}"
     return "Apenas manual"
