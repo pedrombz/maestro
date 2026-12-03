@@ -1,14 +1,39 @@
 # Maestro
 
+[![CI](https://github.com/pedrombz/maestro/actions/workflows/ci.yml/badge.svg)](https://github.com/pedrombz/maestro/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Streamlit 1.68+](https://img.shields.io/badge/Streamlit-1.68%2B-FF4B4B?logo=streamlit&logoColor=white)
+![SQLite WAL](https://img.shields.io/badge/Persist%C3%AAncia-SQLite%20WAL-003B57?logo=sqlite&logoColor=white)
+
 Orquestrador leve de pipelines ETL em Python com painel de observabilidade em Streamlit (identidade visual Jangadeiro) e persistência em SQLite (modo WAL), projetado para rodar sem Docker e sem infraestrutura externa.
 
 ---
 
-## Como rodar
+## Principais recursos
+
+- **Agendamentos flexíveis:** suporta gatilhos por intervalo, expressão `cron`, horários fixos diários, monitoramento de pasta (`inbox`), encadeamento (`after`) e disparo manual.
+- **Hot-reload de configurações:** alterações em `pipelines/*/config.yaml` são sincronizadas automaticamente pelo motor em até 15 segundos, sem necessidade de reinício.
+- **Execução isolada e segura:** cada pipeline roda em subprocesso dedicado (`core.worker`) com trava por pipeline (evita execuções paralelas duplicadas), *timeout* configurável e retentativas automáticas.
+- **Painel em tempo real:** atualização automática de métricas das últimas 24h, histórico visual por pipeline, filtro de execuções, visualização/download de logs e envio de arquivos direto pela interface.
+- **Alertas integrados:** notificações automáticas em caso de falha ou tempo esgotado via Webhook (Microsoft Teams / Slack) e e-mail (SMTP + STARTTLS).
+
+---
+
+## Pré-requisitos e como rodar
+
+- **Python 3.11 ou superior**
 
 ### 1. Configuração inicial (opcional)
 
-Copie `.env.example` para `.env` e ajuste apenas o que precisar (banco de destino, pasta `INBOX_DIR` em rede, alertas por e-mail/webhook):
+Copie `.env.example` para `.env` e ajuste apenas o que precisar (banco de destino, pasta compartilhada `INBOX_DIR`, alertas por e-mail/webhook):
+
+**Windows (CMD / PowerShell):**
+
+```bat
+copy .env.example .env
+```
+
+**Linux / macOS:**
 
 ```bash
 cp .env.example .env
@@ -52,16 +77,30 @@ streamlit run app.py
 
 O sistema é dividido em **dois processos independentes** que se comunicam exclusivamente pelo banco SQLite (`data/maestro.db` em modo `WAL`):
 
-1. **`engine.py`**: mantém o scheduler (`APScheduler BackgroundScheduler`) com sincronização automática de `config.yaml` a cada 15 segundos, o monitor de pastas (`INBOX_DIR`), o `ThreadPoolExecutor` com trava por pipeline (impede execuções paralelas do mesmo pipeline) e o executor isolado por subprocesso (`core/worker.py`).
-2. **`app.py`**: painel multipágina em Streamlit somente de leitura/comando (`Visão geral`, `Pipelines`, `Execuções e logs`). Como o Streamlit reexecuta o script a cada interação do usuário, o scheduler não vive dentro dele; ações manuais (**Executar agora**, **Reexecutar** e envio de arquivos) inserem registros na tabela `commands`, consumidos pelo `engine.py` a cada 2 segundos.
+1. **`engine.py`**: mantém o scheduler (`APScheduler BackgroundScheduler`) com sincronização automática de `config.yaml` a cada 15 segundos, o monitor de pastas (`INBOX_DIR`), o `ThreadPoolExecutor` com trava por pipeline e o executor isolado por subprocesso (`core/worker.py`).
+2. **`app.py`**: painel multipágina em Streamlit somente de leitura/comando (`Visão geral`, `Pipelines`, `Execuções e logs`). Ações manuais (**Executar agora**, **Reexecutar** e envio de arquivos) inserem registros na tabela `commands`, consumidos pelo `engine.py` a cada 2 segundos.
+
+```mermaid
+flowchart LR
+    UI["Painel Streamlit (app.py)"] <-->|"Leitura de status/runs e fila de commands"| DB[("SQLite WAL (data/maestro.db)")]
+    ENG["Motor (engine.py)"] <-->|"Agenda, heartbeat e commands"| DB
+    INBOX["Pasta monitorada (INBOX_DIR)"] -->|"Novos arquivos"| ENG
+    ENG -->|"Subprocesso isolado"| WRK["Worker (core.worker)"]
+    WRK -->|"run(ctx)"| PIPE["pipelines/*/pipeline.py"]
+    WRK -->|"Logs"| LOGS["data/logs/run_*.log"]
+    ENG -->|"Falha ou timeout"| ALT["Webhook / E-mail SMTP"]
+```
+
+### Estrutura de diretórios
 
 ```text
 maestro/
+  .github/workflows/ci.yml  # Pipeline de CI (GitHub Actions)
+  .streamlit/config.toml    # Tema claro/escuro e configurações visuais
   app.py                    # Entrada do painel Streamlit (navegação multipágina)
   app_pages/                # Páginas do painel (Visão geral, Pipelines, Execuções e logs)
   ui/                       # Formatadores em português, badges, gráficos e visualizador de logs
   assets/                   # Logo e ícone da marca
-  .streamlit/               # Tema claro/escuro e configurações visuais
   engine.py                 # Scheduler, hot-reload de agendas, monitor de pastas e heartbeat
   config.py                 # Variáveis de ambiente e diretórios em data/
   core/
@@ -72,10 +111,22 @@ maestro/
     runner.py               # Timeout, retentativas, captura de logs e alertas
     alerts.py               # Notificações via Webhook (Teams/Slack) e SMTP
   pipelines/                # Um diretório por ETL (config.yaml + pipeline.py)
-  samples/                  # Arquivos de exemplo
+  samples/                  # Arquivos de exemplo (ex: vendas_exemplo.csv)
   tests/                    # Suíte de testes unitários e de UI (unittest / pytest)
+  pyproject.toml            # Metadados do projeto e configuração de pytest, ruff e mypy
+  requirements.txt          # Dependências de execução
+  .editorconfig             # Padronização de encoding e indentação
   data/                     # Criada automaticamente (banco, logs, output, processed, failed, inbox)
 ```
+
+---
+
+## Pipelines de exemplo inclusos
+
+O repositório já vem com dois pipelines prontos para testar o funcionamento imediatamente:
+
+- **`exemplo_intervalo`**: executa automaticamente a cada 1 minuto simulando processamento e registrando logs em tempo real.
+- **`exemplo_vendas`**: monitora a pasta `data/inbox/exemplo_vendas/` (ou aceita envio pelo botão **Enviar arquivo** no painel) para validar, limpar nulos, deduplicar por `id` e salvar o CSV tratado. Você pode testá-lo enviando o arquivo `samples/vendas_exemplo.csv`.
 
 ---
 
@@ -127,13 +178,24 @@ def run(ctx: Context) -> None:
 
 4. Novos pipelines e alterações de gatilho em `config.yaml` são detectados automaticamente pelo `engine.py` em até 15 segundos (e aparecem imediatamente no painel).
 
+### Referência do objeto `Context` (`ctx`)
+
+| Atributo / Método | Tipo | Descrição |
+| --- | --- | --- |
+| `ctx.pipeline` | `str` | Nome do pipeline em execução (nome da pasta). |
+| `ctx.run_id` | `int` | Identificador único da execução atual no banco. |
+| `ctx.input_file` | `Path \| None` | Caminho do arquivo recebido (por pasta monitorada ou upload no painel). |
+| `ctx.output_dir` | `Path` | Diretório dedicado de saída (`data/output/<pipeline>/`), criado automaticamente. |
+| `ctx.params` | `dict[str, Any]` | Dicionário `params` definido no `config.yaml` do pipeline. |
+| `ctx.log(msg)` | `None` | Registra mensagem com carimbo de data/hora e *flush* imediato no log da execução. |
+| `ctx.has_db` | `bool` | Indica se `TARGET_DB_URL` está configurada no ambiente. |
+| `ctx.engine` | `Engine` | Engine SQLAlchemy pronta para o banco configurado em `TARGET_DB_URL`. |
+
 ### Nota sobre rollback em banco de dados
 
 Sempre envolva gravações no banco de destino dentro de `with ctx.engine.begin() as conn:`. Caso ocorra qualquer exceção durante o bloco, o SQLAlchemy desfaz (`ROLLBACK`) toda a transação automaticamente, evitando cargas parciais ou duplicadas em retentativas.
 
----
-
-## Tabela de gatilhos (`trigger`)
+### Tabela de gatilhos (`trigger`)
 
 | `trigger.type` | Campos suportados | Comportamento |
 | --- | --- | --- |
@@ -146,19 +208,46 @@ Sempre envolva gravações no banco de destino dentro de `with ctx.engine.begin(
 
 ---
 
-## Testes
+## Variáveis de ambiente (`.env`)
 
-Execute toda a suíte de testes unitários e de interface (sem alterar os dados reais de `data/`):
+Todas as configurações abaixo são opcionais e possuem valores padrão seguros:
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `TARGET_DB_URL` | *(vazio)* | URL SQLAlchemy do banco de destino (PostgreSQL, SQL Server, SQLite etc.). |
+| `INBOX_DIR` | `data/inbox` | Pasta monitorada para gatilhos `file` (aceita caminho local ou UNC de rede). |
+| `MAESTRO_DATA_DIR` | `data/` | Sobrescreve o diretório raiz de dados (`maestro.db`, `logs/`, `output/`, etc.). |
+| `MAESTRO_PIPELINES_DIR` | `pipelines/` | Sobrescreve o diretório onde os pipelines são descobertos. |
+| `MAX_WORKERS` | `4` | Quantidade máxima de pipelines executando simultaneamente. |
+| `FILE_POLL_SECONDS` | `10` | Intervalo em segundos da varredura de novos arquivos na pasta `inbox`. |
+| `ALERT_WEBHOOK_URL` | *(vazio)* | URL de Webhook compatível com Microsoft Teams ou Slack para alertas de erro. |
+| `SMTP_HOST` | *(vazio)* | Servidor SMTP para envio de alertas por e-mail (via STARTTLS). |
+| `SMTP_PORT` | `587` | Porta do servidor SMTP. |
+| `SMTP_USER` / `SMTP_PASS` | *(vazio)* | Credenciais de autenticação SMTP. |
+| `SMTP_FROM` | `SMTP_USER` / `maestro@localhost` | Endereço remetente dos alertas por e-mail. |
+| `ALERT_EMAIL_TO` | *(vazio)* | Destinatários de alerta separados por vírgula. |
+
+---
+
+## Testes e qualidade
+
+A suíte automatizada cobre persistência SQLite, validação de `config.yaml`, execução isolada em subprocesso, sincronização dinâmica do motor e renderização das páginas Streamlit via `AppTest`, tudo em diretórios temporários isolados (sem tocar na pasta `data/` real).
 
 ```bash
+# Usando a biblioteca padrão (sem dependências extras)
 python -m unittest discover -s tests -v
 ```
 
-Caso tenha `pytest` instalado (`pip install -e ".[dev]"`):
+Caso queira usar ferramentas de desenvolvimento (`pytest`, `ruff`, `mypy`):
 
 ```bash
+pip install -e ".[dev]"
 pytest
+ruff check .
+mypy .
 ```
+
+Os testes também são executados automaticamente a cada `push` ou `pull_request` na branch `main` via GitHub Actions (`.github/workflows/ci.yml`).
 
 ---
 
