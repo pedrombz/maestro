@@ -13,7 +13,7 @@ from ui.helpers import (
     format_datetime_br,
     format_duration,
     format_trigger_run,
-    read_run_log,
+    render_log_viewer,
     render_page_header,
     runs_column_config,
     runs_to_dataframe,
@@ -82,6 +82,17 @@ if not runs:
         "Nenhuma execução encontrada para os filtros selecionados.",
         icon=":material/search_off:",
     )
+    def _reset_log_filters() -> None:
+        st.session_state["logs_filter_pipeline"] = "Todos"
+        st.session_state["logs_filter_status"] = []
+        st.session_state["logs_filter_limit"] = 100
+
+    st.button(
+        "Limpar filtros",
+        icon=":material/restart_alt:",
+        key="logs_clear_filters",
+        on_click=_reset_log_filters,
+    )
     st.stop()
 
 ok_count = sum(1 for r in runs if r["status"] == "success")
@@ -110,8 +121,6 @@ selected_run = runs[selected_idx]
 run_id = int(selected_run["id"])
 
 with st.container(border=True):
-    found, content, log_path = read_run_log(run_id)
-
     with st.container(horizontal=True, vertical_alignment="center"):
         with st.container(gap=None):
             st.subheader(
@@ -129,16 +138,6 @@ with st.container(border=True):
             width="content",
         ):
             st.markdown(status_badge_markdown(selected_run["status"]))
-            if found:
-                st.download_button(
-                    "Baixar log",
-                    data=content or "(log vazio)",
-                    file_name=log_path.name,
-                    mime="text/plain",
-                    icon=":material/download:",
-                    type="secondary",
-                    key=f"dl_page_log_{run_id}",
-                )
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(
@@ -171,23 +170,4 @@ with st.container(border=True):
             f":material/description: Arquivo de entrada: `{Path(selected_run['input_file']).name}`"
         )
 
-    if selected_run["error"]:
-        st.error(
-            str(selected_run["error"]),
-            title="Resumo do erro",
-            icon=":material/error:",
-        )
-
-    if found:
-        st.code(
-            content or "(arquivo de log vazio)",
-            language="log",
-            line_numbers=True,
-            wrap_lines=True,
-            height=380,
-        )
-    else:
-        st.warning(
-            f"Arquivo de log não encontrado em `{log_path}`.",
-            icon=":material/warning:",
-        )
+    render_log_viewer(dict(selected_run), key_prefix="logs_page", code_height=380)

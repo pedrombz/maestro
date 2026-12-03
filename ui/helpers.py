@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -271,6 +272,16 @@ def inject_brand_styles() -> None:
                 height: 1.9rem !important;
                 width: auto !important;
             }
+
+            @media (prefers-reduced-motion: reduce) {
+                [data-testid="stVerticalBlockBorderWrapper"],
+                [data-testid="stMetric"],
+                .stButton > button,
+                .stDownloadButton > button {
+                    transition: none !important;
+                    transform: none !important;
+                }
+            }
         </style>
         """
     )
@@ -434,6 +445,26 @@ def runs_column_config(*, include_action: bool = False, action_key: str | None =
     return cfg
 
 
+def render_config_alerts(
+    config_errors: list[dict[str, str]],
+    pipelines: list[dict[str, Any]],
+) -> None:
+    """Exibe avisos para pipelines com erro de leitura ou configuração inválida."""
+    for err in config_errors:
+        st.warning(
+            f"Pipeline `{err['pipeline']}` ignorado: {err['error']}",
+            title="Erro de configuração YAML",
+            icon=":material/warning:",
+        )
+    for cfg in pipelines:
+        for warning_msg in cfg.get("warnings") or []:
+            st.warning(
+                f"Pipeline `{cfg['name']}`: {warning_msg}",
+                title="Aviso de agendamento",
+                icon=":material/warning:",
+            )
+
+
 def read_run_log(run_id: int) -> tuple[bool, str, Path]:
     """Lê o arquivo de log de uma execução."""
     log_path = config.LOGS_DIR / f"run_{run_id}.log"
@@ -441,6 +472,69 @@ def read_run_log(run_id: int) -> tuple[bool, str, Path]:
         return False, "", log_path
     content = log_path.read_text(encoding="utf-8", errors="replace")
     return True, content, log_path
+
+
+def render_log_viewer(
+    run_data: dict[str, Any],
+    *,
+    key_prefix: str,
+    code_height: int = 380,
+) -> None:
+    """Renderiza alerta de erro, barra de ações (download/reexecução) e conteúdo do log."""
+    run_id = int(run_data["id"])
+    pipeline_name = str(run_data["pipeline"])
+
+    if run_data.get("error"):
+        st.error(
+            str(run_data["error"]),
+            title="Erro registrado",
+            icon=":material/error:",
+        )
+
+    found, content, log_path = read_run_log(run_id)
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown("**Registro de log**")
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="right",
+            vertical_alignment="center",
+            width="content",
+        ):
+            if st.button(
+                "Reexecutar",
+                icon=":material/replay:",
+                type="secondary",
+                key=f"{key_prefix}_rerun_{run_id}",
+            ):
+                cmd_id = db.add_command(pipeline_name)
+                st.toast(
+                    f"Nova execução #{cmd_id} enfileirada para '{pipeline_name}'.",
+                    icon=":material/play_arrow:",
+                )
+            if found:
+                st.download_button(
+                    "Baixar log",
+                    data=content or "(log vazio)",
+                    file_name=log_path.name,
+                    mime="text/plain",
+                    icon=":material/download:",
+                    type="secondary",
+                    key=f"{key_prefix}_dl_{run_id}",
+                )
+
+    if found:
+        st.code(
+            content or "(arquivo de log vazio)",
+            language="log",
+            line_numbers=True,
+            wrap_lines=True,
+            height=code_height,
+        )
+    else:
+        st.warning(
+            f"Arquivo de log não encontrado em `{log_path}`.",
+            icon=":material/warning:",
+        )
 
 
 @st.dialog("Detalhes da execução", position="right", width="medium")
@@ -471,40 +565,13 @@ def show_run_dialog(run_data: dict[str, Any]) -> None:
         alt=f"Metadados da execução #{run_id} do pipeline {run_data['pipeline']}",
     )
 
-    if run_data.get("error"):
-        st.error(
-            str(run_data["error"]),
-            title="Erro registrado",
-            icon=":material/error:",
-        )
+    render_log_viewer(run_data, key_prefix="dialog", code_height=420)
 
-    found, content, log_path = read_run_log(run_id)
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.markdown("**Registro de log**")
-        if found:
-            st.download_button(
-                "Baixar log",
-                data=content or "(log vazio)",
-                file_name=log_path.name,
-                mime="text/plain",
-                icon=":material/download:",
-                type="secondary",
-                key=f"dl_dialog_log_{run_id}",
-            )
 
-    if found:
-        st.code(
-            content or "(arquivo de log vazio)",
-            language="log",
-            line_numbers=True,
-            wrap_lines=True,
-            height=420,
-        )
-    else:
-        st.warning(
-            f"Arquivo de log não encontrado em `{log_path}`.",
-            icon=":material/warning:",
-        )
+def upload_signature(uploaded_file: Any) -> str:
+    """Gera assinatura única por nome e conteúdo SHA-256 do arquivo enviado."""
+    digest = hashlib.sha256(uploaded_file.getvalue()).hexdigest()[:12]
+    return f"{uploaded_file.name}:{digest}"
 
 
 def save_uploaded_file(
@@ -515,7 +582,8 @@ def save_uploaded_file(
     """Salva arquivo enviado na pasta de entrada e enfileira comando se necessário."""
     dest_dir = config.INBOX_DIR / pipeline_name
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = dest_dir / Path(uploaded_file.name).name
+    safe_name = Path(str(uploaded_file.name).replace("\\", "/")).name or "arquivo"
+    dest_path = dest_dir / safe_name
     dest_path.write_bytes(uploaded_file.getvalue())
 
     if trigger_type.lower() != "file":

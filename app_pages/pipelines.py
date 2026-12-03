@@ -13,10 +13,12 @@ from ui.helpers import (
     format_trigger_config,
     load_next_runs,
     parse_iso,
+    render_config_alerts,
     render_page_header,
     save_uploaded_file,
     show_run_dialog,
     status_badge_markdown,
+    upload_signature,
 )
 
 render_page_header(
@@ -24,7 +26,8 @@ render_page_header(
     "Ative ou pause agendamentos, dispare execuções manuais e envie arquivos para processamento.",
 )
 
-pipelines = registry.load_pipelines()
+pipelines, config_errors = registry.load_pipelines_with_errors()
+render_config_alerts(config_errors, pipelines)
 if not pipelines:
     st.info(
         "Nenhum pipeline cadastrado na pasta `pipelines/`. Crie uma subpasta com `config.yaml` e `pipeline.py` para começar.",
@@ -81,6 +84,16 @@ if not filtered:
     st.info(
         "Nenhum pipeline corresponde aos filtros selecionados.",
         icon=":material/filter_list_off:",
+    )
+    def _reset_pipeline_filters() -> None:
+        st.session_state["pipelines_search"] = ""
+        st.session_state["pipelines_state_filter"] = "Todos"
+
+    st.button(
+        "Limpar filtros",
+        icon=":material/restart_alt:",
+        key="pipelines_clear_filters",
+        on_click=_reset_pipeline_filters,
     )
     st.stop()
 
@@ -213,7 +226,7 @@ with st.grid(2, min_column_width=400, gap="medium"):
                         key=f"uploader_{name}",
                     )
                     if uploaded is not None:
-                        upload_sig = f"{uploaded.name}:{uploaded.size}"
+                        upload_sig = upload_signature(uploaded)
                         state_key = f"last_upload_{name}"
                         if st.session_state.get(state_key) != upload_sig:
                             dest_path, cmd_id = save_uploaded_file(

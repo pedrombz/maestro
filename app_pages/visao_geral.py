@@ -16,6 +16,7 @@ from ui.helpers import (
     hourly_status_df,
     load_next_runs,
     parse_iso,
+    render_config_alerts,
     render_page_header,
     runs_column_config,
     runs_to_dataframe,
@@ -128,7 +129,8 @@ def _render_live_overview() -> None:
                 icon=":material/arrow_forward:",
             )
 
-    pipelines = registry.load_pipelines()
+    pipelines, config_errors = registry.load_pipelines_with_errors()
+    render_config_alerts(config_errors, pipelines)
     recent_map = db.last_runs(limit=15)
 
     if not pipelines:
