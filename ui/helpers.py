@@ -18,14 +18,6 @@ ASSETS_DIR = config.BASE_DIR / "assets"
 LOGO_PATH = ASSETS_DIR / "jangadeiro_logo.png"
 ICON_PATH = ASSETS_DIR / "jangadeiro_icon.png"
 
-BRAND_COLORS = {
-    "purple": "#9149F7",
-    "gold": "#FFBE00",
-    "crimson": "#E62C59",
-    "cyan": "#00CADF",
-    "emerald": "#10B981",
-}
-
 STATUS_META: dict[str, dict[str, str]] = {
     "success": {
         "label": "Sucesso",
@@ -39,37 +31,28 @@ STATUS_META: dict[str, dict[str, str]] = {
         "badge": ":red-badge[:material/error: Falha]",
         "icon": ":material/error:",
         "md_icon": ":red[:material/error:]",
-        "color": "#E62C59",
+        "color": "#F43F5E",
     },
     "timeout": {
         "label": "Tempo esgotado",
         "badge": ":orange-badge[:material/timer_off: Tempo esgotado]",
         "icon": ":material/timer_off:",
         "md_icon": ":orange[:material/timer_off:]",
-        "color": "#FFBE00",
+        "color": "#FBBF24",
     },
     "running": {
         "label": "Em execução",
         "badge": ":blue-badge[:material/sync: Em execução]",
         "icon": ":material/sync:",
         "md_icon": ":blue[:material/sync:]",
-        "color": "#00CADF",
+        "color": "#22D3EE",
     },
 }
 
 STATUS_OPTIONS_PT: list[str] = ["Sucesso", "Falha", "Tempo esgotado", "Em execução"]
-STATUS_COLORS_HEX: list[str] = ["#10B981", "#E62C59", "#FFBE00", "#00CADF"]
+STATUS_COLORS_HEX: list[str] = ["#10B981", "#F43F5E", "#FBBF24", "#22D3EE"]
 LABEL_TO_STATUS: dict[str, str] = {
     meta["label"]: key for key, meta in STATUS_META.items()
-}
-
-TRIGGER_TYPE_LABELS: dict[str, str] = {
-    "interval": "Periódico",
-    "cron": "Cron",
-    "fixed": "Horário fixo",
-    "file": "Pasta monitorada",
-    "after": "Encadeado",
-    "manual": "Manual",
 }
 
 
@@ -142,7 +125,7 @@ def format_duration(seconds: float | None) -> str:
 
 
 def format_trigger_config(trigger: dict[str, Any]) -> str:
-    """Descreve o gatilho configurado no YAML em português simples."""
+    """Descreve o gatilho configurado no YAML em português simples (seguro para Markdown)."""
     ttype = str(trigger.get("type", "manual")).lower()
     if ttype == "interval":
         parts = []
@@ -159,8 +142,11 @@ def format_trigger_config(trigger: dict[str, Any]) -> str:
         times = ", ".join(str(t) for t in (trigger.get("times") or []))
         return f"Horário fixo ({times or '—'})"
     if ttype == "file":
-        pattern = trigger.get("pattern", "*.*")
-        return f"Arquivo novo (`{pattern}`)"
+        pattern = str(trigger.get("pattern") or "*.*").strip()
+        if pattern in ("*.*", "*"):
+            return "Pasta monitorada (qualquer arquivo)"
+        safe_pattern = pattern.replace("*", r"\*")
+        return f"Pasta monitorada ({safe_pattern})"
     if ttype == "after":
         return f"Após concluir: {trigger.get('pipeline', '—')}"
     return "Apenas manual"
@@ -172,7 +158,7 @@ def format_trigger_run(trigger_str: str | None) -> str:
         return "Desconhecido"
     lower = trigger_str.lower()
     if lower == "interval":
-        return "Agendamento periódico"
+        return "Periódico"
     if lower == "cron":
         return "Agendamento Cron"
     if lower == "fixed":
@@ -180,7 +166,7 @@ def format_trigger_run(trigger_str: str | None) -> str:
     if lower == "file":
         return "Arquivo recebido"
     if lower == "manual":
-        return "Execução manual"
+        return "Manual"
     if lower.startswith("after:"):
         upstream = trigger_str.split(":", 1)[1]
         return f"Após: {upstream}"
@@ -220,36 +206,39 @@ def is_engine_online() -> tuple[bool, int | None]:
     return age < 15, max(0, age)
 
 
+def display_path(path: Path) -> str:
+    """Formata caminho relativo à raiz do projeto quando possível."""
+    try:
+        return str(path.resolve().relative_to(config.BASE_DIR.resolve())).replace("\\", "/")
+    except ValueError:
+        return str(path)
+
+
 def inject_brand_styles() -> None:
-    """Injeta CSS leve para fluidez visual e identidade Jangadeiro."""
+    """Injeta CSS discreto para barra superior da marca e proporção do logo."""
     st.html(
         """
         <style>
-            /* Barra cromática sutil no topo inspirada na identidade Jangadeiro */
             .stApp::before {
                 content: "";
                 position: fixed;
                 top: 0;
                 left: 0;
                 right: 0;
-                height: 3px;
-                background: linear-gradient(90deg, #00CADF 0%, #9149F7 36%, #E62C59 72%, #FFBE00 100%);
+                height: 2px;
+                background: linear-gradient(90deg, #22D3EE 0%, #7C3AED 45%, #F43F5E 78%, #FBBF24 100%);
                 z-index: 999999;
                 pointer-events: none;
             }
 
-            /* Transições fluidas em cartões, métricas e botões */
-            [data-testid="stVerticalBlockBorderWrapper"],
-            [data-testid="stMetric"],
-            .stButton > button,
-            .stDownloadButton > button {
-                transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            [data-testid="stLogo"] {
+                height: 1.85rem !important;
+                width: auto !important;
             }
 
-            [data-testid="stVerticalBlockBorderWrapper"]:hover,
-            [data-testid="stMetric"]:hover {
-                border-color: rgba(145, 73, 247, 0.45) !important;
-                box-shadow: 0 6px 20px -8px rgba(145, 73, 247, 0.22);
+            .stButton > button,
+            .stDownloadButton > button {
+                transition: transform 0.14s ease, border-color 0.16s ease;
             }
 
             .stButton > button:hover,
@@ -257,25 +246,7 @@ def inject_brand_styles() -> None:
                 transform: translateY(-1px);
             }
 
-            /* Faixa decorativa sutil sob o cabeçalho da página */
-            .maestro-header-accent {
-                height: 2px;
-                width: 84px;
-                border-radius: 999px;
-                margin-top: 0.45rem;
-                margin-bottom: 0.35rem;
-                background: linear-gradient(90deg, #9149F7 0%, #00CADF 55%, #FFBE00 100%);
-            }
-
-            /* Logo na barra superior com respiro limpo */
-            [data-testid="stLogo"] {
-                height: 1.9rem !important;
-                width: auto !important;
-            }
-
             @media (prefers-reduced-motion: reduce) {
-                [data-testid="stVerticalBlockBorderWrapper"],
-                [data-testid="stMetric"],
                 .stButton > button,
                 .stDownloadButton > button {
                     transition: none !important;
@@ -293,16 +264,14 @@ def render_page_header(
     *,
     show_status: bool = True,
 ) -> tuple[bool, int | None]:
-    """Desenha cabeçalho padronizado da página com status do motor à direita."""
+    """Desenha cabeçalho limpo e compacto com status do motor à direita."""
     online, hb_age = is_engine_online()
     running_count = db.count_running()
 
     with st.container(horizontal=True, vertical_alignment="center"):
-        with st.container(gap=None):
-            st.caption(":violet[**MAESTRO · JANGADEIRO**]")
+        with st.container(gap="xxsmall"):
             st.title(title, anchor=False)
             st.caption(subtitle)
-            st.html('<div class="maestro-header-accent"></div>')
 
         if show_status:
             with st.container(
@@ -372,19 +341,22 @@ def hourly_status_df(runs_24h: list[Any]) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
-def runs_to_dataframe(rows: list[Any], *, include_action: bool = False) -> pd.DataFrame:
+def runs_to_dataframe(
+    rows: list[Any],
+    *,
+    include_action: bool = False,
+    compact: bool = False,
+    include_file: bool = True,
+    include_error: bool = True,
+) -> pd.DataFrame:
     """Converte linhas da tabela runs em DataFrame pronto para exibição."""
-    columns = [
-        "ID",
-        "Pipeline",
-        "Resultado",
-        "Origem",
-        "Início",
-        "Duração",
-        "Tentativas",
-        "Arquivo",
-        "Erro",
-    ]
+    columns = ["ID", "Pipeline", "Resultado", "Origem", "Início", "Duração"]
+    if not compact:
+        columns.append("Tentativas")
+        if include_file:
+            columns.append("Arquivo")
+        if include_error:
+            columns.append("Erro")
     if include_action:
         columns.append("Log")
 
@@ -402,17 +374,25 @@ def runs_to_dataframe(rows: list[Any], *, include_action: bool = False) -> pd.Da
             "Origem": format_trigger_run(r["trigger"]),
             "Início": parse_iso(r["started_at"]),
             "Duração": format_duration(r["duration"]),
-            "Tentativas": int(r["attempts"]),
-            "Arquivo": Path(r["input_file"]).name if r["input_file"] else "—",
-            "Erro": r["error"] or "—",
         }
+        if not compact:
+            item["Tentativas"] = int(r["attempts"])
+            if include_file:
+                item["Arquivo"] = Path(r["input_file"]).name if r["input_file"] else "—"
+            if include_error:
+                item["Erro"] = r["error"] or "—"
         if include_action:
             item["Log"] = ":material/article: Ver log"
         records.append(item)
     return pd.DataFrame(records)
 
 
-def runs_column_config(*, include_action: bool = False, action_key: str | None = None, on_action: Any = None) -> dict[str, Any]:
+def runs_column_config(
+    *,
+    include_action: bool = False,
+    action_key: str | None = None,
+    on_action: Any = None,
+) -> dict[str, Any]:
     """Retorna configuração padronizada de colunas para tabelas de execuções."""
     cfg: dict[str, Any] = {
         "ID": st.column_config.NumberColumn("ID", format="#%d", width="small"),
@@ -441,6 +421,7 @@ def runs_column_config(*, include_action: bool = False, action_key: str | None =
             key=action_key,
             on_click=on_action,
             width="small",
+            pinned=True,
         )
     return cfg
 

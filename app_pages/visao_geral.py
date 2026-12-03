@@ -30,7 +30,7 @@ def _render_live_overview() -> None:
     """Atualiza métricas, cartões, gráfico e últimas execuções a cada 5 s."""
     render_page_header(
         "Visão geral",
-        "Acompanhe em tempo real o funcionamento dos pipelines, os resultados das últimas 24 horas e as próximas execuções.",
+        "Acompanhe em tempo real o status dos pipelines, os resultados das últimas 24 horas e as próximas execuções.",
     )
 
     running_count = db.count_running()
@@ -46,10 +46,6 @@ def _render_live_overview() -> None:
     )
 
     hourly_df = hourly_status_df(runs_24h)
-    hourly_totals = [
-        int(row["Sucesso"] + row["Falha"] + row["Tempo esgotado"] + row["Em execução"])
-        for _, row in hourly_df.iterrows()
-    ]
 
     next_runs = load_next_runs()
     future_next: list[tuple[datetime, str]] = []
@@ -68,25 +64,19 @@ def _render_live_overview() -> None:
         next_display = "—"
         next_desc = "Nenhum agendamento previsto"
 
-    with st.grid(5, min_column_width=175, gap="small"):
-        st.metric(
-            "Em execução",
-            running_count,
-            delta_description="rodando neste momento" if running_count else "nenhum ativo agora",
-            icon=":material/sync:",
-            border=True,
-            height="stretch",
-            help="Quantidade de pipelines executando neste exato momento.",
-        )
+    with st.grid(4, min_column_width=175, gap="small"):
         st.metric(
             "Execuções (24h)",
             total_24h,
-            chart_data=hourly_totals,
-            chart_type="bar",
+            delta_description=(
+                f"{running_count} em execução agora"
+                if running_count
+                else "nenhuma em execução"
+            ),
             icon=":material/bolt:",
             border=True,
             height="stretch",
-            help="Total de execuções iniciadas nas últimas 24 horas (gráfico por hora).",
+            help="Total de execuções iniciadas nas últimas 24 horas.",
         )
         st.metric(
             "Taxa de sucesso",
@@ -99,7 +89,7 @@ def _render_live_overview() -> None:
             icon=":material/verified:",
             border=True,
             height="stretch",
-            help="Proporção de execuções finalizadas com sucesso nas últimas 24 horas.",
+            help="Proporção de execuções concluídas sem erro nas últimas 24 horas.",
         )
         st.metric(
             "Falhas (24h)",
@@ -108,7 +98,7 @@ def _render_live_overview() -> None:
             icon=":material/error_outline:",
             border=True,
             height="stretch",
-            help="Quantidade de execuções que falharam ou excederam o tempo limite nas últimas 24h.",
+            help="Execuções que falharam ou excederam o tempo limite nas últimas 24h.",
         )
         st.metric(
             "Próxima execução",
@@ -131,7 +121,7 @@ def _render_live_overview() -> None:
 
     pipelines, config_errors = registry.load_pipelines_with_errors()
     render_config_alerts(config_errors, pipelines)
-    recent_map = db.last_runs(limit=15)
+    recent_map = db.last_runs(limit=12)
 
     if not pipelines:
         st.info(
@@ -139,7 +129,8 @@ def _render_live_overview() -> None:
             icon=":material/info:",
         )
     else:
-        with st.grid(3, min_column_width=290, gap="medium"):
+        grid_cols = min(3, max(1, len(pipelines)))
+        with st.grid(grid_cols, min_column_width=300, gap="medium"):
             for cfg in pipelines:
                 name = cfg["name"]
                 enabled = db.is_enabled(name, default=bool(cfg.get("enabled", True)))
@@ -185,11 +176,11 @@ def _render_live_overview() -> None:
                         st.caption(f":material/schedule: Próxima execução: {next_fmt}")
                     else:
                         st.caption(
-                            f":material/bolt: Gatilho: {format_trigger_config(cfg.get('trigger', {}))}"
+                            f":material/bolt: {format_trigger_config(cfg.get('trigger', {}))}"
                         )
 
                     if history:
-                        recent_slice = history[:12]
+                        recent_slice = history[:8]
                         ok_recent = sum(
                             1 for r in recent_slice if r["status"] == "success"
                         )
@@ -199,34 +190,44 @@ def _render_live_overview() -> None:
                             )
                             for r in reversed(recent_slice)
                         )
-                        st.markdown(icons)
                         st.caption(
-                            f"Histórico recente: {ok_recent} de {len(recent_slice)} com sucesso"
+                            f"Recentes ({ok_recent}/{len(recent_slice)} OK): {icons}"
                         )
                     else:
                         st.caption("Sem histórico de execuções ainda.")
 
                     st.space("stretch")
-                    if st.button(
-                        "Executar agora",
-                        icon=":material/play_arrow:",
-                        key=f"overview_run_{name}",
-                        type="secondary",
-                        width="stretch",
-                    ):
-                        cmd_id = db.add_command(name)
-                        st.toast(
-                            f"Execução #{cmd_id} enfileirada para '{name}'.",
+
+                    with st.container(horizontal=True, vertical_alignment="center"):
+                        if st.button(
+                            "Executar agora",
                             icon=":material/play_arrow:",
-                        )
+                            key=f"overview_run_{name}",
+                            type="secondary",
+                            width="stretch",
+                        ):
+                            cmd_id = db.add_command(name)
+                            st.toast(
+                                f"Execução #{cmd_id} enfileirada para '{name}'.",
+                                icon=":material/play_arrow:",
+                            )
+                        if latest is not None and st.button(
+                            "Log",
+                            icon=":material/article:",
+                            key=f"overview_log_{name}",
+                            type="tertiary",
+                            help="Abrir o último log deste pipeline",
+                        ):
+                            show_run_dialog(dict(latest))
 
     with st.container(border=True):
-        st.subheader(
-            "Execuções nas últimas 24 horas",
-            icon=":material/bar_chart:",
-            anchor=False,
-        )
-        st.caption("Distribuição por hora e resultado final de cada execução.")
+        with st.container(gap="xxsmall"):
+            st.subheader(
+                "Execuções nas últimas 24 horas",
+                icon=":material/bar_chart:",
+                anchor=False,
+            )
+            st.caption("Distribuição por hora e resultado final de cada execução.")
 
         if total_24h == 0:
             st.caption("Nenhuma execução registrada nas últimas 24 horas.")
@@ -238,7 +239,7 @@ def _render_live_overview() -> None:
                         "axisPointer": {"type": "shadow"},
                     },
                     "legend": {"top": 0},
-                    "grid": {"left": 36, "right": 16, "top": 42, "bottom": 28},
+                    "grid": {"left": 32, "right": 12, "top": 36, "bottom": 24},
                     "dataset": {"source": hourly_df},
                     "xAxis": {
                         "type": "category",
@@ -248,7 +249,7 @@ def _render_live_overview() -> None:
                         "type": "value",
                         "minInterval": 1,
                         "splitLine": {
-                            "lineStyle": {"type": "dashed", "opacity": 0.2}
+                            "lineStyle": {"type": "dashed", "opacity": 0.18}
                         },
                     },
                     "series": [
@@ -256,7 +257,7 @@ def _render_live_overview() -> None:
                             "type": "bar",
                             "name": "Sucesso",
                             "stack": "total",
-                            "barMaxWidth": 26,
+                            "barMaxWidth": 22,
                             "itemStyle": {
                                 "color": "#10B981",
                                 "borderRadius": [3, 3, 0, 0],
@@ -267,9 +268,9 @@ def _render_live_overview() -> None:
                             "type": "bar",
                             "name": "Falha",
                             "stack": "total",
-                            "barMaxWidth": 26,
+                            "barMaxWidth": 22,
                             "itemStyle": {
-                                "color": "#E62C59",
+                                "color": "#F43F5E",
                                 "borderRadius": [3, 3, 0, 0],
                             },
                             "encode": {"x": "Hora", "y": "Falha"},
@@ -278,9 +279,9 @@ def _render_live_overview() -> None:
                             "type": "bar",
                             "name": "Tempo esgotado",
                             "stack": "total",
-                            "barMaxWidth": 26,
+                            "barMaxWidth": 22,
                             "itemStyle": {
-                                "color": "#FFBE00",
+                                "color": "#FBBF24",
                                 "borderRadius": [3, 3, 0, 0],
                             },
                             "encode": {"x": "Hora", "y": "Tempo esgotado"},
@@ -289,16 +290,16 @@ def _render_live_overview() -> None:
                             "type": "bar",
                             "name": "Em execução",
                             "stack": "total",
-                            "barMaxWidth": 26,
+                            "barMaxWidth": 22,
                             "itemStyle": {
-                                "color": "#00CADF",
+                                "color": "#22D3EE",
                                 "borderRadius": [3, 3, 0, 0],
                             },
                             "encode": {"x": "Hora", "y": "Em execução"},
                         },
                     ],
                 },
-                height=300,
+                height=240,
                 key="overview_hourly_chart",
                 alt=(
                     f"Execuções por hora nas últimas 24 horas: {total_24h} no total, "
@@ -308,7 +309,7 @@ def _render_live_overview() -> None:
 
     with st.container(border=True):
         with st.container(horizontal=True, vertical_alignment="center"):
-            with st.container(gap=None):
+            with st.container(gap="xxsmall"):
                 st.subheader(
                     "Últimas 10 execuções",
                     icon=":material/history:",
@@ -334,7 +335,7 @@ def _render_live_overview() -> None:
             )
         else:
             st.dataframe(
-                runs_to_dataframe(latest_10, include_action=True),
+                runs_to_dataframe(latest_10, include_action=True, compact=True),
                 hide_index=True,
                 column_config=runs_column_config(
                     include_action=True,

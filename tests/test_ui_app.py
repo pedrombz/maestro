@@ -47,7 +47,7 @@ class TestStreamlitUI(IsolatedWorkspaceTestCase):
         app_path = str(Path(config.BASE_DIR) / "app.py")
         at = AppTest.from_file(app_path, default_timeout=15).run()
         self.assertFalse(at.exception)
-        self.assertEqual(len(at.metric), 5)
+        self.assertEqual(len(at.metric), 4)
         self.assertEqual(len(at.echarts_chart), 1)
         self.assertEqual(len(at.dataframe), 1)
 

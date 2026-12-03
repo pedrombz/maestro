@@ -1,4 +1,4 @@
-# Tema Maestro · Jangadeiro — identidade visual da emissora em modo claro e escuro
+# Tema Maestro · Jangadeiro — alto contraste, superfícies definidas e tipografia limpa
 
 [theme]
 font = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
@@ -7,120 +7,120 @@ codeFont = "'Geist Mono':https://fonts.googleapis.com/css2?family=Geist+Mono:wgh
 baseFontSize = 14
 baseFontWeight = 400
 codeFontSize = "13px"
-headingFontSizes = ["28px", "20px", "16px", "15px", "14px", "12px"]
+headingFontSizes = ["26px", "19px", "16px", "15px", "14px", "12px"]
 headingFontWeights = [700, 600, 600, 600, 500, 500]
-metricValueFontSize = "1.75rem"
+metricValueFontSize = "1.6rem"
 metricValueFontWeight = 650
-baseRadius = "0.85rem"
-buttonRadius = "0.6rem"
+baseRadius = "0.65rem"
+buttonRadius = "0.5rem"
 showWidgetBorder = true
 showSidebarBorder = true
 linkUnderline = false
-paddingTop = "1rem"
-paddingBottom = "2.5rem"
+paddingTop = "0.75rem"
+paddingBottom = "2rem"
 
 [theme.sidebar]
 paddingTop = "1rem"
 paddingBottom = "1.5rem"
 
 [theme.light]
-primaryColor = "#9149F7"
-backgroundColor = "#FAF9FD"
-secondaryBackgroundColor = "#F2EEFB"
+primaryColor = "#7C3AED"
+backgroundColor = "#F9F8FC"
+secondaryBackgroundColor = "#FFFFFF"
 codeBackgroundColor = "#F2EEFB"
 textColor = "#161326"
-linkColor = "#7B33E3"
-borderColor = "#E4DCF6"
+linkColor = "#6D28D9"
+borderColor = "#E2DCF2"
 codeTextColor = "#2E264D"
-blueColor = "#00A3B8"
-greenColor = "#10B981"
-yellowColor = "#D99B00"
+blueColor = "#0284C7"
+greenColor = "#059669"
+yellowColor = "#D97706"
 orangeColor = "#EA580C"
-redColor = "#E62C59"
-violetColor = "#9149F7"
-grayColor = "#66627A"
+redColor = "#E11D48"
+violetColor = "#7C3AED"
+grayColor = "#64748B"
 chartCategoricalColors = [
-    "#10B981",
-    "#E62C59",
-    "#FFBE00",
-    "#00CADF",
-    "#9149F7",
-    "#7B33E3",
-    "#38BDF8",
+    "#059669",
+    "#E11D48",
+    "#D97706",
+    "#0284C7",
+    "#7C3AED",
+    "#0D9488",
+    "#4F46E5",
     "#64748B",
 ]
 chartSequentialColors = [
-    "#F5EFFF",
-    "#E9DCFE",
-    "#D4B9FD",
-    "#BC92FC",
-    "#A66FFA",
-    "#9149F7",
-    "#7B33E3",
-    "#6322C4",
-    "#4D179E",
-    "#390F78",
+    "#F5F3FF",
+    "#EDE9FE",
+    "#DDD6FE",
+    "#C4B5FD",
+    "#A78BFA",
+    "#8B5CF6",
+    "#7C3AED",
+    "#6D28D9",
+    "#5B21B6",
+    "#4C1D95",
 ]
-dataframeBorderColor = "#E4DCF6"
+dataframeBorderColor = "#E2DCF2"
 dataframeHeaderBackgroundColor = "#F2EEFB"
 dataframeHeaderTextColor = "#3B3359"
 
 [theme.dark]
-primaryColor = "#9149F7"
-backgroundColor = "#0B0A14"
-secondaryBackgroundColor = "#141224"
-codeBackgroundColor = "#141224"
-textColor = "#F3F1FA"
-linkColor = "#BA8CFF"
-borderColor = "#292442"
-codeTextColor = "#D4CEF0"
-blueColor = "#00CADF"
+primaryColor = "#7C3AED"
+backgroundColor = "#0A0912"
+secondaryBackgroundColor = "#151324"
+codeBackgroundColor = "#151324"
+textColor = "#F4F3FA"
+linkColor = "#C4B5FD"
+borderColor = "#2B2645"
+codeTextColor = "#D8D3F2"
+blueColor = "#22D3EE"
 greenColor = "#34D399"
-yellowColor = "#FFBE00"
+yellowColor = "#FBBF24"
 orangeColor = "#FB923C"
-redColor = "#F43F6C"
-violetColor = "#9149F7"
-grayColor = "#9893B0"
+redColor = "#FB7185"
+violetColor = "#A78BFA"
+grayColor = "#94A3B8"
 chartCategoricalColors = [
-    "#34D399",
-    "#F43F6C",
-    "#FFBE00",
-    "#00CADF",
-    "#9149F7",
-    "#BA8CFF",
+    "#10B981",
+    "#F43F5E",
+    "#FBBF24",
+    "#22D3EE",
+    "#A78BFA",
     "#38BDF8",
+    "#818CF8",
     "#94A3B8",
 ]
 chartSequentialColors = [
-    "#191430",
-    "#251C48",
-    "#352768",
-    "#47328B",
-    "#5B3CAE",
-    "#7442D4",
-    "#9149F7",
-    "#A972FA",
-    "#C49DFC",
-    "#DFC8FE",
+    "#17132B",
+    "#231B42",
+    "#31255C",
+    "#41307A",
+    "#533C9B",
+    "#6748BD",
+    "#7C3AED",
+    "#9461F5",
+    "#B38DF9",
+    "#D4BEFD",
 ]
-dataframeBorderColor = "#292442"
+dataframeBorderColor = "#2B2645"
 dataframeHeaderBackgroundColor = "#110F1E"
-dataframeHeaderTextColor = "#C3BDE0"
+dataframeHeaderTextColor = "#C8C3E6"
 
 [theme.light.sidebar]
-backgroundColor = "#F6F3FC"
-secondaryBackgroundColor = "#ECE6FA"
-codeBackgroundColor = "#ECE6FA"
+backgroundColor = "#F3EFFA"
+secondaryBackgroundColor = "#FFFFFF"
+codeBackgroundColor = "#EAE3F8"
 textColor = "#161326"
-borderColor = "#E4DCF6"
-primaryColor = "#9149F7"
-linkColor = "#7B33E3"
+borderColor = "#E2DCF2"
+primaryColor = "#7C3AED"
+linkColor = "#6D28D9"
 
 [theme.dark.sidebar]
-backgroundColor = "#0E0C1A"
-secondaryBackgroundColor = "#18152B"
-codeBackgroundColor = "#18152B"
-textColor = "#F3F1FA"
-borderColor = "#292442"
-primaryColor = "#9149F7"
-linkColor = "#BA8CFF"
+backgroundColor = "#0E0C18"
+secondaryBackgroundColor = "#19162B"
+codeBackgroundColor = "#19162B"
+textColor = "#F4F3FA"
+borderColor = "#2B2645"
+primaryColor = "#7C3AED"
+linkColor = "#C4B5FD"

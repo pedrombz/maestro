@@ -7,6 +7,7 @@ import streamlit as st
 import config
 from core import db, registry
 from ui.helpers import (
+    display_path,
     format_duration,
     format_future,
     format_relative,
@@ -85,6 +86,7 @@ if not filtered:
         "Nenhum pipeline corresponde aos filtros selecionados.",
         icon=":material/filter_list_off:",
     )
+
     def _reset_pipeline_filters() -> None:
         st.session_state["pipelines_search"] = ""
         st.session_state["pipelines_state_filter"] = "Todos"
@@ -99,7 +101,7 @@ if not filtered:
 
 st.caption(f"Exibindo {len(filtered)} de {len(pipelines)} pipeline(s) cadastrado(s).")
 
-with st.grid(2, min_column_width=400, gap="medium"):
+with st.grid(2, min_column_width=380, gap="medium"):
     for cfg, enabled in filtered:
         name = cfg["name"]
         trig = cfg.get("trigger", {})
@@ -111,7 +113,7 @@ with st.grid(2, min_column_width=400, gap="medium"):
 
         with st.container(border=True, height="stretch"):
             with st.container(horizontal=True, vertical_alignment="center"):
-                with st.container(gap=None):
+                with st.container(gap="xxsmall"):
                     st.subheader(name, anchor=False)
                 with st.container(
                     horizontal=True,
@@ -148,49 +150,45 @@ with st.grid(2, min_column_width=400, gap="medium"):
                     )
 
             if cfg.get("description"):
-                st.write(cfg["description"])
+                st.caption(cfg["description"])
             else:
                 st.caption("Sem descrição cadastrada.")
 
             retries_text = (
-                f"{cfg['retries']} tentativa(s) extra(s) · espera de {cfg['retry_delay']}s"
+                f"{cfg['retries']} extra(s) · espera {cfg['retry_delay']}s"
                 if cfg["retries"] > 0
-                else "Sem retentativas automáticas"
+                else "Sem retentativas"
             )
 
-            specs: dict[str, str] = {
-                ":material/bolt: Gatilho": trig_desc,
-                ":material/timer: Tempo limite": f"{cfg['timeout']} segundos",
-                ":material/replay: Retentativas": retries_text,
-            }
+            col_a, col_b = st.columns(2)
+            with col_a:
+                st.caption(":material/bolt: Gatilho")
+                st.markdown(trig_desc)
+                st.caption(":material/timer: Limite e retentativas")
+                st.markdown(f"{cfg['timeout']}s · {retries_text}")
 
-            if enabled and name in next_runs:
-                next_dt = parse_iso(next_runs[name])
-                if next_dt:
-                    specs[":material/schedule: Próxima execução"] = (
-                        f"{next_dt.strftime('%d/%m %H:%M:%S')} ({format_future(next_dt)})"
+            with col_b:
+                st.caption(":material/history: Última execução")
+                if latest is not None:
+                    started_dt = parse_iso(latest["started_at"])
+                    st.markdown(
+                        f"{status_badge_markdown(latest['status'])} · "
+                        f"{format_relative(started_dt)} ({format_duration(latest['duration'])})"
                     )
+                else:
+                    st.markdown("Nunca executado")
 
-            if latest is not None:
-                started_dt = parse_iso(latest["started_at"])
-                specs[":material/history: Última execução"] = (
-                    f"{status_badge_markdown(latest['status'])} · "
-                    f"{format_relative(started_dt)} ({format_duration(latest['duration'])})"
-                )
-            else:
-                specs[":material/history: Última execução"] = "Nunca executado"
-
-            if trig_type == "file":
-                specs[":material/folder_open: Pasta monitorada"] = (
-                    f"`{config.INBOX_DIR / name}`"
-                )
-
-            st.table(
-                specs,
-                border="horizontal",
-                width="content",
-                alt=f"Configuração e status do pipeline {name}",
-            )
+                if enabled and name in next_runs:
+                    next_dt = parse_iso(next_runs[name])
+                    if next_dt:
+                        st.caption(":material/schedule: Próxima execução")
+                        st.markdown(
+                            f"{next_dt.strftime('%d/%m %H:%M:%S')} ({format_future(next_dt)})"
+                        )
+                elif trig_type == "file":
+                    inbox_path = config.INBOX_DIR / name
+                    st.caption(":material/folder_open: Pasta monitorada")
+                    st.markdown(f"`{display_path(inbox_path)}`")
 
             st.space("stretch")
 

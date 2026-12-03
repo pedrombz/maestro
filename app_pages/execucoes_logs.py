@@ -97,8 +97,11 @@ st.caption(
     "Clique em qualquer linha da tabela para visualizar o log correspondente."
 )
 
+has_files = any(r["input_file"] for r in runs)
+has_errors = any(r["error"] for r in runs)
+
 table_event = st.dataframe(
-    runs_to_dataframe(runs),
+    runs_to_dataframe(runs, include_file=has_files, include_error=has_errors),
     hide_index=True,
     on_select="rerun",
     selection_mode="single-row",
