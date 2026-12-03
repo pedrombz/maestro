@@ -28,6 +28,15 @@ def _last_non_empty_line(log_path: Path) -> str | None:
     return None
 
 
+def _append_log(log_path: Path, message: str) -> None:
+    """Acrescenta uma linha ao arquivo de log com flush imediato."""
+    with log_path.open("a", encoding="utf-8", errors="replace") as log_fh:
+        log_fh.write(message)
+        if not message.endswith("\n"):
+            log_fh.write("\n")
+        log_fh.flush()
+
+
 def execute(
     cfg: dict[str, Any],
     trigger: str,
@@ -49,6 +58,17 @@ def execute(
     total_attempts = retries + 1
     retry_delay = max(0, int(cfg.get("retry_delay", 30)))
     timeout = max(1, int(cfg.get("timeout", 600)))
+
+    started_label = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    header_parts = [
+        f"Execução #{run_id}",
+        f"Pipeline: {pipeline_name}",
+        f"Origem: {trigger}",
+        f"Início: {started_label}",
+    ]
+    if input_file:
+        header_parts.append(f"Arquivo: {Path(input_file).name}")
+    _append_log(log_path, f"=== {' | '.join(header_parts)} ===")
 
     cmd = [
         sys.executable,
@@ -84,6 +104,8 @@ def execute(
                     final_status = "success"
                     break
                 final_status = "failed"
+                log_fh.write(f"[ERRO] Worker finalizou com código {proc.returncode}.\n")
+                log_fh.flush()
             except subprocess.TimeoutExpired:
                 log_fh.write(
                     f"\n[TIMEOUT] Execução excedeu o limite de {timeout} segundos.\n"
@@ -96,11 +118,20 @@ def execute(
                 final_status = "failed"
 
         if attempt < total_attempts and retry_delay > 0:
+            _append_log(
+                log_path,
+                f"[RETRY] Aguardando {retry_delay}s antes da tentativa {attempt + 1}/{total_attempts}...",
+            )
             time.sleep(retry_delay)
 
     duration = round(time.monotonic() - t_start, 3)
     finished_at = datetime.now().isoformat(timespec="seconds")
     error_msg = None if final_status == "success" else _last_non_empty_line(log_path)
+
+    _append_log(
+        log_path,
+        f"=== Finalizado: {final_status} | Duração: {duration:.3f}s | Tentativas: {attempts_done} ===",
+    )
 
     db.update_run(
         run_id=run_id,

@@ -9,14 +9,24 @@ from core.context import Context
 REQUIRED_COLUMNS = {"id", "data", "valor"}
 
 
+def _read_csv_with_fallback(path, sep: str) -> pd.DataFrame:
+    """Lê CSV tentando UTF-8 (com BOM) e fazendo fallback para cp1252."""
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return pd.read_csv(path, sep=sep, encoding=encoding)
+        except UnicodeDecodeError:
+            continue
+    return pd.read_csv(path, sep=sep, encoding="latin-1")
+
+
 def _read_input(path) -> pd.DataFrame:
     """Lê arquivo CSV ou Excel preservando strings vazias como nulos."""
     suffix = path.suffix.lower()
     if suffix == ".csv":
         # Tenta vírgula e, se resultar em coluna única, tenta ponto e vírgula
-        df = pd.read_csv(path, sep=",")
-        if len(df.columns) == 1 and ";" in df.columns[0]:
-            df = pd.read_csv(path, sep=";")
+        df = _read_csv_with_fallback(path, sep=",")
+        if len(df.columns) == 1 and ";" in str(df.columns[0]):
+            df = _read_csv_with_fallback(path, sep=";")
         return df
     if suffix in {".xlsx", ".xls"}:
         return pd.read_excel(path, engine="openpyxl")

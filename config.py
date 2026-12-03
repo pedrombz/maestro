@@ -12,7 +12,10 @@ BASE_DIR = Path(__file__).resolve().parent
 # Carrega variáveis de ambiente do .env na raiz do projeto, se existir
 load_dotenv(BASE_DIR / ".env")
 
-DATA_DIR = BASE_DIR / "data"
+_data_env = os.getenv("MAESTRO_DATA_DIR", "").strip()
+DATA_DIR = (
+    Path(_data_env).expanduser().resolve() if _data_env else (BASE_DIR / "data")
+)
 LOGS_DIR = DATA_DIR / "logs"
 OUTPUT_DIR = DATA_DIR / "output"
 PROCESSED_DIR = DATA_DIR / "processed"
@@ -25,7 +28,12 @@ if _inbox_env:
 else:
     INBOX_DIR = DATA_DIR / "inbox"
 
-PIPELINES_DIR = BASE_DIR / "pipelines"
+_pipelines_env = os.getenv("MAESTRO_PIPELINES_DIR", "").strip()
+PIPELINES_DIR = (
+    Path(_pipelines_env).expanduser().resolve()
+    if _pipelines_env
+    else (BASE_DIR / "pipelines")
+)
 DB_PATH = DATA_DIR / "maestro.db"
 
 TARGET_DB_URL = os.getenv("TARGET_DB_URL", "").strip()

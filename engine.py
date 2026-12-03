@@ -69,12 +69,16 @@ class OrchestratorEngine:
         self._lock = threading.Lock()
         self._active_pipelines: set[str] = set()
         self._pipelines: dict[str, dict[str, Any]] = {}
+        self._schedule_signatures: dict[str, str] = {}
         self._stop_event = threading.Event()
 
     def _reload_pipelines(self) -> list[dict[str, Any]]:
-        """Carrega todos os pipelines do diretório pipelines/."""
-        items = registry.load_pipelines()
-        self._pipelines = {cfg["name"]: cfg for cfg in items}
+        """Carrega todos os pipelines válidos do diretório pipelines/."""
+        items, errors = registry.load_pipelines_with_errors()
+        for err in errors:
+            _log(f"[{err['pipeline']}] Configuração inválida: {err['error']}")
+        with self._lock:
+            self._pipelines = {cfg["name"]: cfg for cfg in items}
         return items
 
     def submit(
@@ -139,7 +143,9 @@ class OrchestratorEngine:
 
     def _run_scheduled(self, pipeline_name: str, trigger_label: str) -> None:
         """Executa disparo agendado respeitando se o pipeline está ativo."""
-        cfg = registry.get_pipeline(pipeline_name) or self._pipelines.get(pipeline_name)
+        with self._lock:
+            cached = self._pipelines.get(pipeline_name)
+        cfg = registry.get_pipeline(pipeline_name) or cached
         if cfg is None:
             return
         if not db.is_enabled(pipeline_name, default=bool(cfg.get("enabled", True))):
@@ -197,7 +203,9 @@ class OrchestratorEngine:
         commands = db.pop_commands()
         for cmd in commands:
             name = cmd["pipeline"]
-            cfg = registry.get_pipeline(name) or self._pipelines.get(name)
+            with self._lock:
+                cached = self._pipelines.get(name)
+            cfg = registry.get_pipeline(name) or cached
             if cfg is None:
                 _log(f"Comando #{cmd['id']} ignorado: pipeline '{name}' não encontrado.")
                 continue
@@ -209,13 +217,16 @@ class OrchestratorEngine:
         now_iso = datetime.now().isoformat(timespec="seconds")
         db.set_state("heartbeat", now_iso)
 
+        with self._lock:
+            pipelines_snapshot = dict(self._pipelines)
+
         next_runs: dict[str, str] = {}
         for job in self.scheduler.get_jobs():
             if not job.id.startswith("pipeline:"):
                 continue
             parts = job.id.split(":", 2)
             pipeline_name = parts[1]
-            cfg = self._pipelines.get(pipeline_name)
+            cfg = pipelines_snapshot.get(pipeline_name)
             default_enabled = bool(cfg.get("enabled", True)) if cfg else True
             if not db.is_enabled(pipeline_name, default=default_enabled):
                 continue
@@ -231,71 +242,118 @@ class OrchestratorEngine:
 
         db.set_state("next_runs", json.dumps(next_runs, ensure_ascii=False))
 
-    def _schedule_pipelines(self) -> None:
-        """Registra os jobs de agendamento de cada pipeline descoberto."""
-        items = self._reload_pipelines()
-        if not items:
-            _log(f"Nenhum pipeline encontrado em {config.PIPELINES_DIR}")
+    def _remove_pipeline_jobs(self, pipeline_name: str) -> None:
+        """Remove todos os jobs do scheduler pertencentes ao pipeline informado."""
+        prefix = f"pipeline:{pipeline_name}"
+        for job in self.scheduler.get_jobs():
+            if job.id == prefix or job.id.startswith(f"{prefix}:"):
+                try:
+                    self.scheduler.remove_job(job.id)
+                except Exception:
+                    pass
 
-        for cfg in items:
-            name = cfg["name"]
-            trig = cfg.get("trigger", {})
-            ttype = str(trig.get("type", "manual")).lower()
+    def _register_pipeline_jobs(self, cfg: dict[str, Any]) -> None:
+        """Registra no scheduler os jobs correspondentes ao config do pipeline."""
+        name = cfg["name"]
+        trig = cfg.get("trigger", {})
+        ttype = str(trig.get("type", "manual")).lower()
 
-            if ttype == "interval":
-                hours = int(trig.get("hours", 0) or 0)
-                minutes = int(trig.get("minutes", 0) or 0)
-                seconds = int(trig.get("seconds", 0) or 0)
-                if hours == 0 and minutes == 0 and seconds == 0:
-                    minutes = 1
-                self.scheduler.add_job(
-                    self._run_scheduled,
-                    trigger=IntervalTrigger(
-                        hours=hours, minutes=minutes, seconds=seconds
-                    ),
-                    args=[name, "interval"],
-                    id=f"pipeline:{name}",
-                    replace_existing=True,
-                )
-            elif ttype == "cron":
-                expr = str(trig.get("expression", "")).strip()
-                if not expr:
-                    _log(f"[{name}] Gatilho cron sem 'expression'; ignorado.")
+        if ttype == "interval":
+            hours = int(trig.get("hours", 0) or 0)
+            minutes = int(trig.get("minutes", 0) or 0)
+            seconds = int(trig.get("seconds", 0) or 0)
+            if hours == 0 and minutes == 0 and seconds == 0:
+                minutes = 1
+            self.scheduler.add_job(
+                self._run_scheduled,
+                trigger=IntervalTrigger(
+                    hours=hours, minutes=minutes, seconds=seconds
+                ),
+                args=[name, "interval"],
+                id=f"pipeline:{name}",
+                replace_existing=True,
+            )
+        elif ttype == "cron":
+            expr = str(trig.get("expression", "")).strip()
+            if not expr:
+                _log(f"[{name}] Gatilho cron sem 'expression'; ignorado.")
+            else:
+                try:
+                    cron_trigger = CronTrigger.from_crontab(expr)
+                except ValueError as exc:
+                    _log(f"[{name}] Expressão cron inválida '{expr}': {exc}")
                 else:
                     self.scheduler.add_job(
                         self._run_scheduled,
-                        trigger=CronTrigger.from_crontab(expr),
+                        trigger=cron_trigger,
                         args=[name, "cron"],
                         id=f"pipeline:{name}",
                         replace_existing=True,
                     )
-            elif ttype == "fixed":
-                times = trig.get("times") or []
-                for idx, item in enumerate(times):
-                    try:
-                        hour_str, min_str = str(item).strip().split(":", 1)
-                        hour, minute = int(hour_str), int(min_str)
-                    except ValueError:
-                        _log(f"[{name}] Horário inválido em fixed: {item!r}")
-                        continue
-                    self.scheduler.add_job(
-                        self._run_scheduled,
-                        trigger=CronTrigger(hour=hour, minute=minute),
-                        args=[name, "fixed"],
-                        id=f"pipeline:{name}:{idx}",
-                        replace_existing=True,
-                    )
-            elif ttype == "file":
-                (config.INBOX_DIR / name).mkdir(parents=True, exist_ok=True)
-            elif ttype in ("after", "manual"):
-                pass
-            else:
-                _log(f"[{name}] Tipo de gatilho desconhecido: {ttype!r}")
+        elif ttype == "fixed":
+            times = trig.get("times") or []
+            for idx, item in enumerate(times):
+                try:
+                    hour_str, min_str = str(item).strip().split(":", 1)
+                    hour, minute = int(hour_str), int(min_str)
+                    cron_trigger = CronTrigger(hour=hour, minute=minute)
+                except ValueError:
+                    _log(f"[{name}] Horário inválido em fixed: {item!r}")
+                    continue
+                self.scheduler.add_job(
+                    self._run_scheduled,
+                    trigger=cron_trigger,
+                    args=[name, "fixed"],
+                    id=f"pipeline:{name}:{idx}",
+                    replace_existing=True,
+                )
+        elif ttype == "file":
+            (config.INBOX_DIR / name).mkdir(parents=True, exist_ok=True)
+        elif ttype in ("after", "manual"):
+            pass
+        else:
+            _log(f"[{name}] Tipo de gatilho desconhecido: {ttype!r}")
 
+    def sync_schedules(self) -> bool:
+        """Sincroniza jobs agendados com alterações em pipelines/*/config.yaml."""
+        items = self._reload_pipelines()
+        current_names = {cfg["name"] for cfg in items}
+        changed = False
+
+        for removed in list(set(self._schedule_signatures) - current_names):
+            self._remove_pipeline_jobs(removed)
+            del self._schedule_signatures[removed]
+            _log(f"Pipeline removido dos agendamentos: {removed}")
+            changed = True
+
+        for cfg in items:
+            name = cfg["name"]
+            sig = json.dumps(cfg.get("trigger", {}), sort_keys=True, default=str)
+            if self._schedule_signatures.get(name) == sig:
+                continue
+
+            self._remove_pipeline_jobs(name)
+            self._register_pipeline_jobs(cfg)
+            self._schedule_signatures[name] = sig
+            changed = True
+
+            trig = cfg.get("trigger", {})
+            ttype = str(trig.get("type", "manual")).lower()
             _log(
-                f"Pipeline carregado: {name} | trigger={ttype} | "
+                f"Pipeline sincronizado: {name} | trigger={ttype} | "
                 f"timeout={cfg['timeout']}s | retries={cfg['retries']}"
             )
+
+        if changed and self.scheduler.running:
+            self.update_heartbeat()
+        return changed
+
+    def _schedule_pipelines(self) -> None:
+        """Registra os jobs iniciais de cada pipeline descoberto."""
+        items = self._reload_pipelines()
+        if not items:
+            _log(f"Nenhum pipeline encontrado em {config.PIPELINES_DIR}")
+        self.sync_schedules()
 
     def start(self) -> None:
         """Inicializa banco, fecha runs órfãs, agenda jobs e inicia o loop principal."""
@@ -304,6 +362,7 @@ class OrchestratorEngine:
         closed = db.close_orphan_runs()
         if closed:
             _log(f"{closed} execução(ões) órfã(s) marcada(s) como 'failed'.")
+        db.cleanup_old_commands(days=7)
 
         self._schedule_pipelines()
 
@@ -323,6 +382,12 @@ class OrchestratorEngine:
             self.update_heartbeat,
             trigger=IntervalTrigger(seconds=5),
             id="sys:heartbeat",
+            replace_existing=True,
+        )
+        self.scheduler.add_job(
+            self.sync_schedules,
+            trigger=IntervalTrigger(seconds=15),
+            id="sys:sync_schedules",
             replace_existing=True,
         )
 

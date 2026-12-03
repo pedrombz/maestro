@@ -18,13 +18,14 @@ def _now_iso() -> str:
 
 @contextmanager
 def get_conn() -> Iterator[sqlite3.Connection]:
-    """Abre conexão SQLite em modo WAL com commit automático e rollback em erro."""
+    """Abre conexão SQLite com commit automático e rollback em erro."""
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(config.DB_PATH), timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
-        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA foreign_keys=ON")
         yield conn
         conn.commit()
     except Exception:
@@ -35,8 +36,9 @@ def get_conn() -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
-    """Cria as tabelas e índices necessários caso ainda não existam."""
+    """Ativa modo WAL e cria tabelas e índices necessários caso não existam."""
     with get_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS runs (
@@ -137,6 +139,12 @@ def update_run(
     sql = f"UPDATE runs SET {', '.join(fields)} WHERE id = ?"
     with get_conn() as conn:
         conn.execute(sql, values)
+
+
+def get_run(run_id: int) -> sqlite3.Row | None:
+    """Busca uma execução específica pelo seu ID."""
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
 
 
 def get_runs(
@@ -289,6 +297,19 @@ def pop_commands() -> list[sqlite3.Row]:
                 ids,
             )
         return rows
+
+
+def cleanup_old_commands(days: int = 7) -> int:
+    """Remove comandos já processados mais antigos que N dias."""
+    cutoff = (datetime.now() - timedelta(days=max(1, days))).isoformat(
+        timespec="seconds"
+    )
+    with get_conn() as conn:
+        cur = conn.execute(
+            "DELETE FROM commands WHERE done = 1 AND created_at < ?",
+            (cutoff,),
+        )
+        return cur.rowcount
 
 
 def file_seen(path: str | Path, mtime: float) -> bool:
