@@ -13,6 +13,13 @@ import streamlit as st
 
 import config
 from core import db
+from core.security import (
+    redact_secrets,
+    safe_resolve_under,
+    sanitize_filename,
+    validate_pipeline_name,
+    validate_upload_size,
+)
 
 ASSETS_DIR = config.BASE_DIR / "assets"
 LOGO_PATH = ASSETS_DIR / "jangadeiro_logo.png"
@@ -447,11 +454,11 @@ def render_config_alerts(
 
 
 def read_run_log(run_id: int) -> tuple[bool, str, Path]:
-    """Lê o arquivo de log de uma execução."""
-    log_path = config.LOGS_DIR / f"run_{run_id}.log"
+    """Lê o arquivo de log de uma execução com mascaramento de segredos."""
+    log_path = safe_resolve_under(config.LOGS_DIR, config.LOGS_DIR / f"run_{int(run_id)}.log")
     if not log_path.is_file():
         return False, "", log_path
-    content = log_path.read_text(encoding="utf-8", errors="replace")
+    content = redact_secrets(log_path.read_text(encoding="utf-8", errors="replace"))
     return True, content, log_path
 
 
@@ -560,14 +567,18 @@ def save_uploaded_file(
     uploaded_file: Any,
     trigger_type: str,
 ) -> tuple[Path, int | None]:
-    """Salva arquivo enviado na pasta de entrada e enfileira comando se necessário."""
-    dest_dir = config.INBOX_DIR / pipeline_name
+    """Salva arquivo enviado com validação de caminho, nome e tamanho."""
+    safe_pipeline = validate_pipeline_name(pipeline_name)
+    payload = uploaded_file.getvalue()
+    validate_upload_size(len(payload), config.MAX_UPLOAD_MB)
+
+    dest_dir = safe_resolve_under(config.INBOX_DIR, config.INBOX_DIR / safe_pipeline)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(str(uploaded_file.name).replace("\\", "/")).name or "arquivo"
-    dest_path = dest_dir / safe_name
-    dest_path.write_bytes(uploaded_file.getvalue())
+    safe_name = sanitize_filename(str(uploaded_file.name), fallback="arquivo")
+    dest_path = safe_resolve_under(dest_dir, dest_dir / safe_name)
+    dest_path.write_bytes(payload)
 
     if trigger_type.lower() != "file":
-        cmd_id = db.add_command(pipeline_name, input_file=dest_path)
+        cmd_id = db.add_command(safe_pipeline, input_file=dest_path)
         return dest_path, cmd_id
     return dest_path, None

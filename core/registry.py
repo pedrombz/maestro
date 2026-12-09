@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 import config
+from core.security import safe_resolve_under, validate_pipeline_name
 
 VALID_TRIGGER_TYPES = frozenset(
     {"manual", "interval", "cron", "fixed", "file", "after"}
@@ -156,6 +157,10 @@ def load_pipelines() -> list[dict[str, Any]]:
 
 def get_pipeline(name: str) -> dict[str, Any] | None:
     """Retorna a configuração de um pipeline específico pelo nome da pasta."""
-    folder = config.PIPELINES_DIR / name
+    try:
+        safe_name = validate_pipeline_name(name)
+        folder = safe_resolve_under(config.PIPELINES_DIR, config.PIPELINES_DIR / safe_name)
+    except ValueError:
+        return None
     cfg, _ = _read_pipeline_folder(folder)
     return cfg

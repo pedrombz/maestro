@@ -39,6 +39,9 @@ DB_PATH = DATA_DIR / "maestro.db"
 TARGET_DB_URL = os.getenv("TARGET_DB_URL", "").strip()
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "4")))
 FILE_POLL_SECONDS = max(1, int(os.getenv("FILE_POLL_SECONDS", "10")))
+MAX_UPLOAD_MB = max(1, int(os.getenv("MAX_UPLOAD_MB", "25")))
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip() or "gemini-3.5-flash"
 
 
 def ensure_dirs() -> None:

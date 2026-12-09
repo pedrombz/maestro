@@ -10,6 +10,7 @@ import requests
 
 # Garante que o .env já foi carregado via config
 import config  # noqa: F401
+from core.security import redact_secrets
 
 
 def notify(
@@ -19,7 +20,7 @@ def notify(
     error: str | None = None,
 ) -> None:
     """Dispara alertas configurados sem jamais lançar exceções para o engine."""
-    resumo_erro = error or "Sem detalhes no log."
+    resumo_erro = redact_secrets(error) or "Sem detalhes no log."
     mensagem = (
         f"[Maestro] Alerta de execução\n"
         f"Pipeline: {pipeline}\n"
@@ -34,7 +35,7 @@ def notify(
             resp = requests.post(webhook_url, json={"text": mensagem}, timeout=10)
             resp.raise_for_status()
         except Exception as exc:
-            print(f"[ALERTS] Falha ao enviar webhook: {exc}", flush=True)
+            print(f"[ALERTS] Falha ao enviar webhook: {redact_secrets(str(exc))}", flush=True)
 
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     email_to = os.getenv("ALERT_EMAIL_TO", "").strip()
@@ -61,4 +62,4 @@ def notify(
                         server.login(smtp_user, smtp_pass)
                     server.send_message(msg)
         except Exception as exc:
-            print(f"[ALERTS] Falha ao enviar e-mail: {exc}", flush=True)
+            print(f"[ALERTS] Falha ao enviar e-mail: {redact_secrets(str(exc))}", flush=True)

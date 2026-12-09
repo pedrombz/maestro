@@ -11,6 +11,7 @@ from typing import Any
 
 import config
 from core import alerts, db
+from core.security import redact_secrets
 
 
 def _last_non_empty_line(log_path: Path) -> str | None:
@@ -126,7 +127,8 @@ def execute(
 
     duration = round(time.monotonic() - t_start, 3)
     finished_at = datetime.now().isoformat(timespec="seconds")
-    error_msg = None if final_status == "success" else _last_non_empty_line(log_path)
+    raw_error = None if final_status == "success" else _last_non_empty_line(log_path)
+    error_msg = redact_secrets(raw_error) if raw_error else None
 
     _append_log(
         log_path,

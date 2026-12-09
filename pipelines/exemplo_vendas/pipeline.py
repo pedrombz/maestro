@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 from core.context import Context
+from core.security import safe_resolve_under, sanitize_filename, validate_sql_identifier
 
 REQUIRED_COLUMNS = {"id", "data", "valor"}
 
@@ -85,11 +86,12 @@ def run(ctx: Context) -> None:
         f"Total final: {len(df)} registros"
     )
 
-    out_path = ctx.output_dir / f"{ctx.input_file.stem}_tratado.csv"
+    safe_stem = sanitize_filename(ctx.input_file.stem, fallback="vendas")
+    out_path = safe_resolve_under(ctx.output_dir, ctx.output_dir / f"{safe_stem}_tratado.csv")
     df.to_csv(out_path, index=False, encoding="utf-8")
     ctx.log(f"Arquivo tratado salvo em: {out_path}")
 
-    tabela = str(ctx.params.get("tabela_destino") or "vendas")
+    tabela = validate_sql_identifier(str(ctx.params.get("tabela_destino") or "vendas"))
     if ctx.has_db:
         ctx.log(f"Gravando {len(df)} registros na tabela '{tabela}'...")
         with ctx.engine.begin() as conn:

@@ -1,5 +1,12 @@
 # Tema Maestro · Jangadeiro — alto contraste, superfícies definidas e tipografia limpa
 
+[server]
+enableXsrfProtection = true
+maxUploadSize = 25
+
+[client]
+showErrorDetails = "type"
+
 [theme]
 font = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
 headingFont = "'Geist':https://fonts.googleapis.com/css2?family=Geist:wght@600;700&display=swap"
