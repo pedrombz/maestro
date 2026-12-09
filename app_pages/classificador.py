@@ -26,6 +26,7 @@ from core.retranca_agent import (
     export_to_csv_bytes,
     export_to_excel_bytes,
     list_excel_sheets,
+    load_classification_from_excel,
     read_table,
 )
 from core.security import (
@@ -56,6 +57,38 @@ def _list_saved_outputs(limit: int = 10) -> list[Path]:
     ]
     files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return files[:limit]
+
+
+def _list_saved_workbooks(limit: int = 12) -> list[Path]:
+    if not OUTPUT_SUBDIR.is_dir():
+        return []
+    files = [
+        p
+        for p in OUTPUT_SUBDIR.iterdir()
+        if p.is_file() and p.suffix.lower() == ".xlsx" and not p.name.startswith("~$")
+    ]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return files[:limit]
+
+
+def _load_saved_workbook_into_state(path: Path) -> None:
+    safe_path = safe_resolve_under(OUTPUT_SUBDIR, path)
+    result = load_classification_from_excel(safe_path)
+    mtime_label = datetime.fromtimestamp(safe_path.stat().st_mtime).strftime(
+        "%d/%m/%Y %H:%M"
+    )
+    clean_stem = safe_path.stem.removesuffix("_classificado")
+    st.session_state["clf_result"] = result
+    st.session_state["clf_result_meta"] = {
+        "source_name": safe_path.name,
+        "stem": clean_stem,
+        "model": "histórico salvo",
+        "saved_xlsx": str(safe_path),
+        "loaded_from_history": True,
+        "saved_at": mtime_label,
+    }
+    if "clf_blocks_editor" in st.session_state:
+        del st.session_state["clf_blocks_editor"]
 
 
 def _render_category_chart(df_summary: pd.DataFrame) -> None:
@@ -106,10 +139,23 @@ render_page_header(
     show_status=False,
 )
 
-# Estado inicial da sessão
+# Estado inicial da sessão + restauração automática da última emissão/importação salva
 st.session_state.setdefault("clf_use_sample", False)
 st.session_state.setdefault("clf_result", None)
 st.session_state.setdefault("clf_result_meta", None)
+st.session_state.setdefault("clf_auto_loaded", False)
+
+saved_workbooks = _list_saved_workbooks(limit=12)
+if (
+    st.session_state["clf_result"] is None
+    and not st.session_state["clf_auto_loaded"]
+    and saved_workbooks
+):
+    st.session_state["clf_auto_loaded"] = True
+    try:
+        _load_saved_workbook_into_state(saved_workbooks[0])
+    except Exception:
+        pass
 
 with st.container(border=True):
     with st.container(horizontal=True, vertical_alignment="center"):
@@ -489,12 +535,19 @@ if stored_result is not None and stored_meta is not None:
                         icon=":material/analytics:",
                         anchor=False,
                     )
-                    st.caption(
-                        f"Modelo `{stored_meta['model']}` · "
-                        f"{stored_result.stats['blocos_fast_path']} bloco(s) em fast-path de Estrutura, "
-                        f"{stored_result.stats['blocos_llm']} enviado(s) ao modelo, "
-                        f"{stored_result.stats['blocos_revisados_agente']} reavaliado(s) na 2ª passada."
-                    )
+                    if stored_meta.get("loaded_from_history"):
+                        st.caption(
+                            f":blue-badge[:material/history: Última emissão carregada · {stored_meta.get('saved_at', '')}] "
+                            f"{stored_result.stats['total_linhas']} linha(s) e {len(final_blocks)} bloco(s) "
+                            f"restaurados de `{display_path(Path(stored_meta['saved_xlsx']))}`."
+                        )
+                    else:
+                        st.caption(
+                            f"Modelo `{stored_meta['model']}` · "
+                            f"{stored_result.stats['blocos_fast_path']} bloco(s) em fast-path, "
+                            f"{stored_result.stats['blocos_llm']} enviado(s) ao modelo, "
+                            f"{stored_result.stats['blocos_revisados_agente']} reavaliado(s) na 2ª passada."
+                        )
 
             with st.grid(4, min_column_width=175, gap="small"):
                 st.metric(
@@ -508,7 +561,11 @@ if stored_result is not None and stored_meta is not None:
                 st.metric(
                     "Blocos únicos",
                     len(final_blocks),
-                    delta_description=f"{stored_result.stats['lotes_llm']} lote(s) LLM",
+                    delta_description=(
+                        f"{stored_result.stats['lotes_llm']} lote(s) LLM"
+                        if stored_result.stats.get("lotes_llm", 0) > 0
+                        else f"{stored_result.stats['blocos_llm']} bloco(s) editoriais"
+                    ),
                     icon=":material/view_agenda:",
                     border=True,
                     height="stretch",
@@ -630,12 +687,12 @@ if stored_result is not None and stored_meta is not None:
                 alt="Base completa linha a linha com as colunas originais e classificações atribuídas",
             )
 
-# Histórico de arquivos classificados (inclui saídas do pipeline automático)
-saved_files = _list_saved_outputs(limit=8)
+# Histórico de emissões/importações classificadas (inclui saídas do pipeline automático)
+saved_files = _list_saved_outputs(limit=12)
 if saved_files:
     with st.expander(
-        f"Arquivos classificados salvos em {display_path(OUTPUT_SUBDIR)} ({len(saved_files)})",
-        icon=":material/folder_open:",
+        f"Histórico de emissões/importações em {display_path(OUTPUT_SUBDIR)} ({len(saved_files)})",
+        icon=":material/history:",
         on_change="rerun",
     ) as hist_exp:
         if hist_exp.open:
@@ -644,9 +701,10 @@ if saved_files:
                     "%d/%m/%Y %H:%M"
                 )
                 size_kb = max(1, path.stat().st_size // 1024)
+                is_xlsx = path.suffix.lower() == ".xlsx"
                 mime = (
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    if path.suffix.lower() == ".xlsx"
+                    if is_xlsx
                     else "text/csv"
                 )
                 with st.container(horizontal=True, vertical_alignment="center"):
@@ -654,6 +712,22 @@ if saved_files:
                     with st.container(
                         horizontal=True, horizontal_alignment="right", width="content"
                     ):
+                        if is_xlsx:
+                            if st.button(
+                                "Abrir no painel",
+                                icon=":material/open_in_new:",
+                                type="secondary",
+                                key=f"clf_hist_open_{idx}_{path.name}",
+                            ):
+                                try:
+                                    _load_saved_workbook_into_state(path)
+                                    st.rerun()
+                                except Exception as exc:
+                                    st.error(
+                                        redact_secrets(str(exc)),
+                                        title="Erro ao abrir histórico",
+                                        icon=":material/error:",
+                                    )
                         st.download_button(
                             "Baixar",
                             data=path.read_bytes(),

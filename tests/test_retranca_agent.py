@@ -19,6 +19,7 @@ from core.retranca_agent import (
     detect_retranca_column,
     export_to_csv_bytes,
     export_to_excel_bytes,
+    load_classification_from_excel,
     normalize_categoria,
     parse_llm_json_array,
     read_table,
@@ -289,3 +290,9 @@ class TestClassificadorPipeline(IsolatedWorkspaceTestCase):
         self.assertEqual(df_out.iloc[0]["categoria"], "Estrutura")
         self.assertEqual(df_out.iloc[1]["categoria"], "Segurança")
         self.assertEqual(df_out.iloc[3]["categoria"], "Merchan")
+
+        # Verifica reconstrução do histórico a partir do Excel salvo
+        reloaded = load_classification_from_excel(out_xlsx)
+        self.assertEqual(reloaded.stats["total_linhas"], 4)
+        self.assertEqual(reloaded.stats["total_blocos"], 3)
+        self.assertEqual(reloaded.stats["pautas_distintas"], 1)

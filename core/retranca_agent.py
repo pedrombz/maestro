@@ -1160,3 +1160,83 @@ def export_to_excel_bytes(
         _style_worksheet(writer.sheets["Resumo por Categoria"], safe_summary)
 
     return buffer.getvalue()
+
+
+def load_classification_from_excel(path: Path) -> ClassificationResult:
+    """Reconstrói um ClassificationResult completo a partir de um .xlsx salvo pelo agente."""
+    with pd.ExcelFile(path, engine="openpyxl") as xl:
+        if "Base Classificada" not in xl.sheet_names or "Resumo por Blocos" not in xl.sheet_names:
+            raise ValueError(
+                f"Arquivo '{path.name}' não contém as abas esperadas ('Base Classificada' e 'Resumo por Blocos')."
+            )
+        df_rows = pd.read_excel(xl, sheet_name="Base Classificada")
+        df_blocks = pd.read_excel(xl, sheet_name="Resumo por Blocos")
+
+    if "bloco_id" in df_rows.columns:
+        df_rows["bloco_id"] = pd.to_numeric(df_rows["bloco_id"], errors="coerce").astype("Int64")
+    if "minutos_bloco" in df_rows.columns:
+        df_rows["minutos_bloco"] = pd.to_numeric(
+            df_rows["minutos_bloco"], errors="coerce"
+        ).astype("Int64")
+    for text_col in ("categoria", "subcategoria", "pauta_id"):
+        if text_col in df_rows.columns:
+            df_rows[text_col] = df_rows[text_col].fillna("").astype(str)
+    if "confianca" in df_rows.columns:
+        df_rows["confianca"] = pd.to_numeric(df_rows["confianca"], errors="coerce")
+    if "revisao_humana" in df_rows.columns:
+        df_rows["revisao_humana"] = df_rows["revisao_humana"].fillna(False).astype(bool)
+
+    if not df_blocks.empty:
+        df_blocks["bloco_id"] = pd.to_numeric(df_blocks["bloco_id"], errors="coerce").fillna(0).astype(int)
+        df_blocks["minutos"] = pd.to_numeric(df_blocks["minutos"], errors="coerce").fillna(1).astype(int)
+        for text_col in ("programa", "retranca", "categoria", "subcategoria", "pauta_id"):
+            if text_col in df_blocks.columns:
+                df_blocks[text_col] = df_blocks[text_col].fillna("").astype(str)
+        if "data" in df_blocks.columns:
+            df_blocks["data"] = df_blocks["data"].fillna("").astype(str)
+        df_blocks["confianca"] = (
+            pd.to_numeric(df_blocks["confianca"], errors="coerce").fillna(0.0).clip(0.0, 1.0)
+        )
+        df_blocks["revisao_humana"] = df_blocks["revisao_humana"].fillna(False).astype(bool)
+
+    df_summary = summarize_by_category(df_blocks)
+    linhas_classificadas = (
+        int(df_rows["bloco_id"].notna().sum()) if "bloco_id" in df_rows.columns else int(len(df_rows))
+    )
+    pautas_editoriais = (
+        int(
+            df_blocks.loc[
+                ~df_blocks["categoria"].isin(CATEGORIAS_NAO_EDITORIAIS), "pauta_id"
+            ].nunique()
+        )
+        if not df_blocks.empty
+        else 0
+    )
+    stats = {
+        "total_linhas": int(len(df_rows)),
+        "linhas_classificadas": linhas_classificadas,
+        "linhas_vazias": int(len(df_rows) - linhas_classificadas),
+        "total_blocos": int(len(df_blocks)),
+        "blocos_fast_path": int(
+            df_blocks["categoria"].isin(CATEGORIAS_NAO_EDITORIAIS).sum()
+        )
+        if not df_blocks.empty
+        else 0,
+        "blocos_llm": int(
+            (~df_blocks["categoria"].isin(CATEGORIAS_NAO_EDITORIAIS)).sum()
+        )
+        if not df_blocks.empty
+        else 0,
+        "lotes_llm": 0,
+        "blocos_revisados_agente": 0,
+        "pautas_distintas": pautas_editoriais,
+        "pendentes_revisao_humana": int(df_blocks["revisao_humana"].sum())
+        if not df_blocks.empty
+        else 0,
+    }
+    return ClassificationResult(
+        df_rows=df_rows,
+        df_blocks=df_blocks,
+        df_summary=df_summary,
+        stats=stats,
+    )
