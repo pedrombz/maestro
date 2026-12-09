@@ -123,10 +123,11 @@ maestro/
 
 ## Pipelines de exemplo inclusos
 
-O repositório já vem com dois pipelines prontos para testar o funcionamento imediatamente:
+O repositório já vem com três pipelines prontos para testar o funcionamento imediatamente:
 
 - **`exemplo_intervalo`**: executa automaticamente a cada 1 minuto simulando processamento e registrando logs em tempo real.
 - **`exemplo_vendas`**: monitora a pasta `data/inbox/exemplo_vendas/` (ou aceita envio pelo botão **Enviar arquivo** no painel) para validar, limpar nulos, deduplicar por `id` e salvar o CSV tratado. Você pode testá-lo enviando o arquivo `samples/vendas_exemplo.csv`.
+- **`classificador_retrancas`**: agente IA multiestágio (Google Gemini API) que agrupa retrancas consecutivas de telejornais em blocos, classifica por tema, subcategoria e `pauta_id`, faz 2ª passada automática em itens com confiança < 0,7 e gera saídas prontas em Excel (`.xlsx`, 3 abas) e CSV (`.csv`). Também pode ser usado interativamente pela página **Classificador** no painel Streamlit (com revisão/edição antes do download). Você pode testá-lo com `samples/retrancas_exemplo.csv`.
 
 ---
 
@@ -220,6 +221,9 @@ Todas as configurações abaixo são opcionais e possuem valores padrão seguros
 | `MAESTRO_PIPELINES_DIR` | `pipelines/` | Sobrescreve o diretório onde os pipelines são descobertos. |
 | `MAX_WORKERS` | `4` | Quantidade máxima de pipelines executando simultaneamente. |
 | `FILE_POLL_SECONDS` | `10` | Intervalo em segundos da varredura de novos arquivos na pasta `inbox`. |
+| `MAX_UPLOAD_MB` | `25` | Tamanho máximo (em MB) aceito para uploads de planilhas no painel. |
+| `GEMINI_API_KEY` | *(vazio)* | Chave da API Google Gemini para o agente classificador de retrancas. |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Modelo Gemini padrão usado pelo agente (`gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`). |
 | `ALERT_WEBHOOK_URL` | *(vazio)* | URL de Webhook compatível com Microsoft Teams ou Slack para alertas de erro. |
 | `SMTP_HOST` | *(vazio)* | Servidor SMTP para envio de alertas por e-mail (via STARTTLS). |
 | `SMTP_PORT` | `587` | Porta do servidor SMTP. |
@@ -258,5 +262,5 @@ Os testes também são executados automaticamente a cada `push` ou `pull_request
 - [ ] **Rodar como serviço do sistema:**
   - **Windows:** cadastre dois serviços com o **NSSM** (`nssm install MaestroEngine` rodando `.venv\Scripts\python.exe engine.py` e `nssm install MaestroPainel` rodando `.venv\Scripts\python.exe -m streamlit run app.py --server.address 0.0.0.0`), ambos com diretório de trabalho na raiz do projeto.
   - **Linux:** crie duas units `systemd` (`maestro-engine.service` e `maestro-app.service`) com `Restart=always`.
-- [ ] **Segurança e acesso:** o painel não possui tela de login nativa. Restrinja o acesso pela rede/firewall da empresa (ou coloque atrás de um proxy reverso Nginx/IIS/Caddy com autenticação ou VPN).
+- [ ] **Segurança e acesso:** o painel já inclui proteções em `core/security.py` (validação contra *path traversal*, mascaramento automático de segredos em logs/alertas, limite de upload, validação de identificadores SQL e neutralização de *formula injection* em Excel/CSV; veja [`SECURITY.md`](SECURITY.md)). Como não há login nativo habilitado por padrão, restrinja o acesso pela rede/firewall da empresa (ou coloque atrás de um proxy reverso Nginx/IIS/Caddy com HTTPS + autenticação, VPN ou OIDC nativo do Streamlit).
 - [ ] **Backup:** faça backup periódico da pasta `data/` (banco `maestro.db`, logs, arquivos processados e saídas) e do arquivo `.env`.

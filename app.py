@@ -55,6 +55,15 @@ page = st.navigation(
                 "além de visualizador e download de arquivos de log."
             ),
         ),
+        st.Page(
+            "app_pages/classificador.py",
+            title="Classificador",
+            icon=":material/auto_awesome:",
+            help=(
+                "Importe planilhas de retrancas em Excel ou CSV, execute o agente "
+                "de classificação temática e extraia a base pronta."
+            ),
+        ),
     ],
     position="top",
 )

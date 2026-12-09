@@ -1,0 +1,17 @@
+description: "Agente IA que classifica retrancas de telejornais (CSV/XLSX) por tema, subcategoria e pauta, gerando saídas em Excel e CSV."
+enabled: true
+timeout: 900
+retries: 1
+retry_delay: 15
+trigger:
+  type: file
+  pattern: "*.*"
+params:
+  modelo: gemini-3.5-flash
+  tamanho_lote: 35
+  revisao_automatica: true
+  fast_path_estrutura: true
+  programa_padrao: ""
+  coluna_retranca: ""
+  csv_sep: ";"
+  tabela_destino: retrancas_classificadas

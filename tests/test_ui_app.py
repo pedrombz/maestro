@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -63,3 +64,36 @@ class TestStreamlitUI(IsolatedWorkspaceTestCase):
         self.assertTrue(len(at.dataframe) >= 1)
         at.pills(key="logs_filter_status").set_value(["Falha"]).run()
         self.assertFalse(at.exception)
+
+        # Página Classificador: carrega exemplo e executa agente com API mockada
+        def _mock_classify(self, prompt_text: str):  # type: ignore[no-untyped-def]
+            import json
+
+            start = prompt_text.rfind("\n[")
+            blocks = json.loads(prompt_text[start:].strip())
+            return [
+                {
+                    "id": int(b["id"]),
+                    "categoria": "Segurança",
+                    "subcategoria": "Violência contra a mulher",
+                    "pauta_id": "pauta-teste",
+                    "confianca": 0.92,
+                }
+                for b in blocks
+            ]
+
+        with (
+            patch.object(config, "GEMINI_API_KEY", ""),
+            patch("core.retranca_agent.GeminiClassifierClient.classify_prompt", _mock_classify),
+        ):
+            at.switch_page("app_pages/classificador.py").run()
+            self.assertFalse(at.exception)
+            at.button(key="clf_load_sample_btn").click().run()
+            self.assertFalse(at.exception)
+            at.text_input(key="clf_api_key_input").set_value("fake-key").run()
+            at.button(key="clf_run_btn").click().run()
+
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.metric), 4)
+        self.assertEqual(len(at.echarts_chart), 1)
+        self.assertEqual(len(at.data_editor), 1)
