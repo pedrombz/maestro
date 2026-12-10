@@ -4,6 +4,8 @@
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit 1.68+](https://img.shields.io/badge/Streamlit-1.68%2B-FF4B4B?logo=streamlit&logoColor=white)
 ![SQLite WAL](https://img.shields.io/badge/Persist%C3%AAncia-SQLite%20WAL-003B57?logo=sqlite&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/Security-SECURITY.md-0EA5E9.svg)](SECURITY.md)
 
 Orquestrador leve de pipelines ETL em Python com painel de observabilidade em Streamlit (identidade visual Jangadeiro) e persistência em SQLite (modo WAL), projetado para rodar sem Docker e sem infraestrutura externa.
 
